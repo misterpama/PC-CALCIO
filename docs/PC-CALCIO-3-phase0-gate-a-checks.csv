@@ -1,0 +1,13 @@
+check_id,criterion,result,evidence,blocker,next_action
+GA-01,Archive fingerprint is reproducible,pass,"3,593,735 bytes; SHA-256 17222e57e47c8507b9768aaee937a2b450a372f86225494188ab236e4a7eae50",,Retain immutable local archive
+GA-02,Extracted inventory is consistent,pass,158/158 file names sizes and SHA-256 values match; no extras,,Retain phase-1 inventory as local evidence
+GA-03,Internal title identifies release,pass,PC CALCIO v1.0 Campionato 94-95,Timestamp/provenance still differs from an untouched distribution,Compare with trusted member-level manifest
+GA-04,Provenance is independently authenticated,fail,Self-described OPABUMNI restored package; no official manifest,No trusted origin or exact independent match,Obtain provenance-backed original/restored package
+GA-05,Historical release is uniquely identified,fail,Public catalogues are different and one is explicitly modified,No exact authoritative media candidate,Compare candidate files and document release differences
+GA-06,In-scope manager/result static resources are complete,partial,"ATRAPA.EMP, CABEZA.EMP, CHILENA.EMP, PORTERIA.EMP, SATRAPA.EMP are absent from MANAGER.DAT, while manager/result dependencies remain under review",Missing files are out of scope for playable match but still require reference classification,Verify no direct result or manager UI path loads the missing files
+GA-07,Runtime state files are captured,partial,"ACTLIG.DAT, 88/1830-byte COMFILE.DAT variants, and TACTICS/LIGA.0 captured; goal and later round files not reached",Match completion and round progression not yet generated,Continue controlled manager and completed-match scenarios
+GA-08,Reference launch is verified,partial,Isolated PC Calcio 3 config reached PCCALCIO and PCMANAG,Authoritative package is not selected,Repeat on authoritative package
+GA-09,Copy-code sequence is understood,partial,Page 5/position 5 table and valid/invalid exit behavior captured,Other page positions and runtime variants not yet traversed,Repeat on authoritative package and capture full table behavior
+GA-10,DOSBox wrapper excluded from APK,pass,DOSBox DLL and config are support artifacts; no game integration decision,Redistribution policy remains separate,Keep emulator out of Android architecture
+GA-11,PC Calcio 4 config excluded from baseline,pass,"dosbox.conf targets C:\Calcio4 and calcio4.exe",Bundled config is unusable for this title,Create dedicated PC Calcio 3 profile
+GA-12,Reference package is frozen for fidelity,fail,GA-04 GA-05 GA-06 GA-07 GA-08 unresolved,Gate dependencies remain open,Do not sign off exact behavior yet

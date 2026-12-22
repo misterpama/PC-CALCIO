@@ -1,0 +1,28 @@
+capture_id,hub_control,screen_or_dialog,priority,scope,expected_inputs,state_files,transition_evidence,status
+MGRCAP-001,manager hub,Main manager screen,1,in_scope,Touch/click all hub controls,ACTLIG if active,Capture base screen and control rectangles,captured
+MGRCAP-002,Formazione,Formation screen,1,in_scope,Select player position; change starter/bench/availability,ACTLIG,Primary 640x480 screen captured; mutation/delta pass pending,captured_primary
+MGRCAP-003,Formazione,Invalid formation and foreign-player warnings,1,in_scope,Attempt invalid lineup and invalid foreign-player count,ACTLIG,Warning text and accepted/rejected state,pending
+MGRCAP-004,Tattiche,Base tactics list,1,in_scope,Select each of six base tactics,ACTLIG,Six base buttons and current value captured; each mutation pending,captured_primary
+MGRCAP-005,Tattiche,Tactics editor,1,in_scope,Move/edit positions and parameters,ACTLIG,Pitch roster and adjustment panel captured; mutations pending,captured_primary
+MGRCAP-006,Tattiche,Load save overwrite tactic dialogs,1,in_scope,Load save rename and overwrite,copied tactic file,Dialog states and file deltas,pending
+MGRCAP-007,Avversari,Opponent comparison/selection,1,in_scope,Select opponent and inspect data,none,Primary opponent roster/pitch/formation screen captured,captured_primary
+MGRCAP-008,Classifica,League standings,1,in_scope,Open active standings; inspect pagination/navigation,ACTLIG,Competition-information hub captured; detail transition pending,captured_primary
+MGRCAP-009,Risultati,Round results,1,in_scope,Open current/other round results and event detail,ACTLIG or JORNAD,Empty current-result warning and round fixture list captured,captured_primary
+MGRCAP-010,Compra,Buy-player market,1,in_scope,Search/filter offer purchase cancel,ACTLIG,Primary market table and amount control captured,captured_primary
+MGRCAP-011,Compra,Purchase failure and one-per-round validation,1,in_scope,Trigger unavailable funds limits foreign-player or one-buy rule,ACTLIG,Errors and unchanged/changed state,pending
+MGRCAP-012,Vendi,Sale market,1,in_scope,List sellable player; set/remove/accept/reject offer,ACTLIG,Preflight warning and player sale table captured,captured_primary
+MGRCAP-013,Cassa,Cash/finance ledger,1,in_scope,Open finance summary; inspect fields and periods,ACTLIG,Weekly financial summary captured,captured_primary
+MGRCAP-014,Decisioni,Decision list,1,in_scope,Open each manager decision,ACTLIG,Economic decisions screen captured,captured_primary
+MGRCAP-015,Decisioni,Stadium ticket price increase/decrease,1,in_scope,Increase and decrease price; test limits,ACTLIG,Ticket and subscription controls captured; limits/formula pending,captured_primary
+MGRCAP-016,Notizie,News/event feed,2,in_scope,Open and paginate event history,ACTLIG,News modal tabs and one event captured,captured_primary
+MGRCAP-017,Memorizza,Save archive list,1,in_scope,Select slot; open final confirmation,TACTICS\LIGA.n,Dialog flow,pending
+MGRCAP-018,Memorizza,Save confirmation success/error,1,in_scope,Confirm/decline save; overwrite if possible,TACTICS\LIGA.n,File hash and error behavior,pending
+MGRCAP-019,Carica,Load archive list,1,in_scope,Select saved slot and confirm load,TACTICS\LIGA.n,Restore state and dialog flow,captured
+MGRCAP-020,Carica,Invalid/missing save behavior,2,in_scope,Attempt empty/corrupt copy in isolated tree,TACTICS\LIGA.n,Error and unchanged state,pending
+MGRCAP-021,Menu principale,Return/exit confirmation,1,in_scope,Open and cancel/confirm transition,ACTLIG COMFILE,Module/state transition,pending
+MGRCAP-022,Gioca,Direct result preflight,1,in_scope,Activate Gioca with valid active career,ACTLIG,Warnings and direct mode-2 entry,pending
+MGRCAP-023,Gioca,Result-only report and return,1,in_scope,Complete simulation; inspect result event and return,ACTLIG COMFILE GOLES GGOLES JORNAD,All report fields and file deltas,pending
+MGRCAP-024,Gioca,Invalid lineup/availability preflight,1,in_scope,Trigger unavailable keeper/injured/suspended or lineup warnings,ACTLIG,Block/continue behavior,pending
+MGRCAP-025,all manager controls,Cancel/back/escape behavior,2,in_scope,Cancel at every dialog and use return controls,none,State preservation,pending
+MGRCAP-026,interactive/watch selector,Original match presentation choices,0,out_of_scope,Reference only,MANAGER state,No Android capture acceptance required,reference_only
+MGRCAP-027,live pitch controls,Playable match and joystick/audio screens,0,out_of_scope,Reference only,MANAGER EMP VOC,No Android capture acceptance required,reference_only

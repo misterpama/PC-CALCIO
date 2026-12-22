@@ -1,0 +1,7 @@
+.analysis/
+.gradle/
+.idea/
+local.properties
+**/build/
+*.iml
+

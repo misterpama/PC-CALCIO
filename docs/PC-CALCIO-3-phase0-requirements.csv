@@ -1,0 +1,81 @@
+id,area,type,name,evidence,source_or_probe,acceptance,dependency_or_gap,status
+APP-001,application,startup,Launch and season dispatch,verified,CALCIO.EXE COMFILE dispatch,APK lists available seasons and opens Campionato Manager for the selected season,Only 1994/95 enabled initially; future seasons remain data-driven,pending
+APP-002,application,screen,Copy-code protection,inferred,ISTRUZIONI.txt and CODICI JPEG pages,Android opens directly at the season selector and never requests page/crest codes,Excluded from Android user flow under DEV-004,excluded
+APP-003,application,screen,Season landing screen,high-confidence,Original PCCALCIO main menu plus DEV-002,Android initially shows only season 1994/95 and routes it to Campionato Manager,Season catalog and UX design pending,pending
+APP-004,application,input,Application exit,high-confidence,abandon and termination strings,Confirmation cancel and persistent-state effects match,Original capture pending,pending
+INF-001,information,screen,Team selection,verified,PCMANAG SELEZIONA UNA SQUADRA,All 18 records select and produce original fields and assets,Reference UI behavior pending,pending
+INF-002,information,data,Team records,verified,CAL94951.DBC; partial schema,Names and 32-bit crest offsets decode identically for all records,Remaining team fields unknown,pending
+INF-003,information,data,Player records,high-confidence,CAL94951.DBC player strings,All player fields decode into editable validated records,Full player schema unknown,pending
+INF-004,information,screen,Player list/detail,verified,PCCALCIO player labels,Columns sort filter pagination and detail fields match captures,UI and field semantics pending,pending
+INF-005,information,screen,Referees,high-confidence,ARBITRI.DBC/DGF,Every referee record and screen state is reproduced,Schema and pagination unknown,pending
+INF-006,information,screen,Coaches,high-confidence,ALLENATORI strings,Every coach field and association is reproduced,Record schema and UI captures pending,pending
+INF-007,information,screen,Club detail,high-confidence,president stadium trophy strings,All club fields and navigation are reproduced,Complete field list pending,pending
+INF-008,information,screen,Team comparison,verified,comparison strings,Metrics seasons selection and layout match captures,Formula and season semantics pending,pending
+HIS-001,history,screen,Historical competition index,verified,HISTORY.DAT,All three historical competition branches navigate identically,Reference capture pending,pending
+HIS-002,history,data,Champions history,high-confidence,CAMPIONI.DBC,Every record and year reconstructs in editable data,Schema unknown,pending
+HIS-003,history,data,Cup history,high-confidence,COPPE.DBC,Every record and year reconstructs in editable data,Schema unknown,pending
+HIS-004,history,data,UEFA history,high-confidence,UEFA.DBC,Every record and year reconstructs in editable data,Schema unknown,pending
+CMP-001,competition,data,1993-94 league,verified,PC module strings,Historical standings results and round progression match,Complete fixture semantics pending,pending
+CMP-002,competition,rules,1994-95 league,high-confidence,CAL94951 and JORNAD data,Fixtures standings points qualification and tie-breaks match scenarios,Calendar and rules schema unknown,pending
+CMP-003,competition,information,Coppa Italia,verified,PCCALCIO palmares screen at COPPA ITALIA label,Displayed as a read-only club honour count; no playable schedule or cup rules exist,PCMANAG and ACTLIG contain no cup state,reference_only
+CMP-004,competition,history,Champions Cup,verified,HISTORY.DAT and PCCALCIO palmares label,Historical records and club honour count are displayed; no active career competition exists,Not part of 1994/95 manager gameplay,reference_only
+CMP-005,competition,history,Cup Winners Cup,verified,HISTORY.DAT and PCCALCIO palmares label,Historical records and club honour count are displayed; no active career competition exists,Not part of 1994/95 manager gameplay,reference_only
+CMP-006,competition,history,UEFA Cup,verified,HISTORY.DAT and PCCALCIO palmares label,Historical records and club honour count are displayed; no active career competition exists,Not part of 1994/95 manager gameplay,reference_only
+CMP-007,competition,rules,Friendly match,verified,Partita amichevole,Selection and non-career side effects match,Flow and captures absent,pending
+CMP-008,competition,rules,New season,verified,new-season string,Carry-over promotion relegation reset and generated fixtures match,Rules unknown,pending
+CMP-009,competition,screen,Follow championship,verified,Seguire il Campionato,Automation and result progression match original,Inputs and side effects unknown,pending
+CMP-010,competition,rules,Playoff and penalties,verified,spareggio and shootout strings,Trigger score flow draw handling and persistence match,Trigger and rules pending,pending
+MGR-001,manager,screen,Manager hub,verified,Allenatore manager-main screenshot,All visible actions and original visual hierarchy are reproduced: Formazione Tattiche Avversari Classifica Risultati Compra Vendi Cassa Decisioni Menu principale Memorizza Carica/Esci Gioca,Reachability and exact subflows require capture; invisible touch hit areas may be enlarged,pending
+MGR-002,manager,data,Formation,verified,FORMATION and player lists,Starting XI bench rules positions and statuses match,Player/position schema pending,pending
+MGR-003,manager,rules,Foreign-player limit,verified,maximum three starters message,All relevant roster and match paths enforce the same limit,Scope of restriction pending,pending
+MGR-004,manager,data,Tactics,verified,six base tactic strings,All base positions and result-simulation behavior recreate exactly,Behavior values pending,pending
+MGR-005,manager,persistence,Tactic load/save,verified,load/save/overwrite dialogs,Names path overwrite error and result match,File format and capture pending,pending
+MGR-006,manager,screen,Training/coach,high-confidence,ALLENATORE and training injury strings,Every action cost benefit risk and UI state matches,Rules unknown,pending
+MGR-007,manager,rules,Transfer purchases,verified,buy/offers/one-per-round strings,Valuation eligibility constraints and AI response match,Economy formulas unknown,pending
+MGR-008,manager,rules,Transfer sales,verified,sell/offer/accept/reject strings,Offers withdrawals contracts and roster consequences match,Economy formulas unknown,pending
+MGR-009,manager,data,Finance ledger,verified,FINANZE and market strings,Every incoming/outgoing value and balance transition matches,Ledger schema unknown,pending
+MGR-015,manager,rules,Stadium ticket prices,verified,aumento prezzo/diminuzione prezzo plus stadium capacity and subscriber data,Price controls match original increments limits attendance/revenue effects and remain editable in canonical source data,Control screen position and pricing formula unknown,pending
+MGR-010,manager,rules,Injuries,verified,injury messages,Cause duration recovery training/match effects and UI match,Duration and formulas unknown,pending
+MGR-011,manager,rules,Suspensions,verified,suspension messages,Cause duration eligibility and UI match,Rules unknown,pending
+MGR-012,manager,screen,News/event feed,high-confidence,dated market and injury messages,Event generation ordering retention and display match,Schema and random triggers unknown,pending
+MGR-013,manager,AI,Opponent management,high-confidence,opponent-turn string,AI actions and order reproduce controlled scenarios,All formulas unknown,pending
+MGR-014,manager,persistence,Career save/load,verified,ACTLIG and dialogs,Save slots errors roundtrip and original import/export are exact where required,ACTLIG schema and generated fixtures absent,pending
+SEL-001,match_setup,screen,Match-type window,verified,PCMANAG 0xA5A5 and 640x480 reconstruction,The complete intermediate match-type window is absent in Android under DEV-001; no control or input validation from it appears,Reference-only Android deviation approved,reference_only
+SEL-002,match_setup,input,Play mode,verified,mode 0 normal control mask,Original path remains documented but is not exposed in Android under DEV-001,Interactive match excluded by user decision,excluded
+SEL-003,match_setup,input,Watch mode,verified,mode 1 forces control mask 3,Original path remains documented but is not exposed in Android under DEV-001,Watch/television mode excluded by user decision,excluded
+SEL-004,match_setup,input,Direct result-only action,verified,mode 2 remains in manager simulation,When an active career exists Gioca transitions directly from the manager hub to mode-2 result simulation and returns to the manager without showing any intermediate window or running any match/input validation; Carica is an unrelated restore operation,Simulation algorithm unknown,pending
+SEL-005,match_setup,screen,Preflight warnings,verified,injured goalkeeper and foreign-player messages,Every warning condition block continue and defaults match,Complete condition catalogue pending,pending
+MAT-001,match,input,Player movement,high-confidence,MANAGER action EMP set,Reference movement is documented only; Android has no playable match path under DEV-001,Excluded by approved Android deviation,excluded
+MAT-002,match,rules,Ball physics,high-confidence,BALL/PBALL/PQUIBALL references,Reference ball behavior is documented only; no Android visual match path is required,Excluded by approved Android deviation,excluded
+MAT-003,match,input,Kick/pass/shoot,high-confidence,KICK/FKICK/SHOOT assets,Reference actions are documented only; direct result simulation does not expose them,Excluded by approved Android deviation,excluded
+MAT-004,match,input,Tackle/jump/header,high-confidence,SPSTOP/JUMP/action assets,Reference actions are documented only; direct result simulation does not expose them,Excluded by approved Android deviation,excluded
+MAT-005,match,AI,Goalkeeper behavior,high-confidence,goalkeeper assets and missing references,Original assets/rules remain reference evidence unless result simulation independently requires them,Interactive presentation excluded by DEV-001,reference_only
+MAT-006,match,AI,Outfield player AI,high-confidence,MANAGER control masks and action assets,Original playable AI remains reference evidence; Android implements only result-simulation effects,Interactive presentation excluded by DEV-001,reference_only
+MAT-007,match,rules,Fouls/cards/referee,high-confidence,V11FOUL/V11REF and PCMANAG strings,Detection restart card and suspension effects match,Rules unknown,pending
+MAT-008,match,rules,Goals and restart,high-confidence,V08GOAL and goal strings,Scorer time score celebration restart and records match,Event flow unknown,pending
+MAT-009,match,time,Playable match clock,high-confidence,TIME.EMP and score UI,Reference-only; no playable Android match clock,Playable match excluded by DEV-003,excluded
+MAT-010,match,screen,Pause and live tactics,inferred,manager match logic,Reference-only; no in-match pause/tactical UI in Android,Playable match excluded by DEV-003,excluded
+MAT-011,match,screen,Half-time report,inferred,competition flow,Reference-only; Android uses final direct-result report,Playable match excluded by DEV-003,excluded
+MAT-012,match,audio,Match audio,verified,11 VOC files; loader index partially mapped,Reference-only because direct result mode never enters MANAGER/VOC playback,Playable match excluded by DEV-003,excluded
+MAT-013,match,rules,Simulated injuries,verified,injury strings and direct simulation,Direct result reproduces injury duration and career effects,Probability/rules unknown,pending
+MAT-014,match,rules,Live substitutions,verified,substitution strings,Reference-only; Android direct result does not expose live substitution,Playable match excluded by DEV-003,excluded
+MAT-015,match,rules,Result-only simulation,verified,internal PCMANAG path,Same result events injuries cards and goals for captured seed/state,Simulation algorithm and seed unknown,pending
+MAT-016,match,data,Goal report persistence,high-confidence,GOLES.DAT and GGOLES.DAT,Same records and reports are generated and readable,Runtime files absent,pending
+AST-001,assets,graphics,EMP/EMF playable-match decoder,high-confidence,72 EMP plus two EMF,Reference-only classification for assets not required by manager/result-only flow,Playable match excluded by DEV-003,reference_only
+AST-002,assets,graphics,GFX00/GRC decoder,partial,GFX00.DAT and PCFRES00.GRC,Every referenced UI/match graphic resolves and converts deterministically,Resource index incomplete,pending
+AST-003,assets,graphics,DGF team crests,verified,CAL94951.DBC/DGF,All 18 crests decode into editable assets with exact pixels/palettes,Palette blending/transparency usage pending,pending
+AST-004,assets,graphics,Equipment kits,high-confidence,19 CAL1EQ DGF files,Reference-only because playable/watch match presentation is excluded,Playable match excluded by DEV-003,excluded
+AST-005,assets,graphics,Pitch and maps,high-confidence,BACKGR EMF and MAP BIN,Reference-only because Android does not render a playable pitch,Playable match excluded by DEV-003,excluded
+AST-006,assets,graphics,Fonts,partial,PCMANAG embedded font,Every original text glyph and positioning is available and lossless,Font selection binding partly inferred,pending
+AST-007,assets,audio,VOC conversion,verified,11 VOC files,Preserved as reference evidence only because direct result mode does not enter MANAGER/VOC playback,Playable match excluded by DEV-003,reference_only
+PLT-001,platform,input,Android touch,android-specific,new native requirement,Touch controls reproduce every in-scope manager and result-report action without requiring a physical controller; keyboard/gamepad are optional conveniences,Control design and device testing pending,pending
+PLT-002,platform,rendering,640x480 logical output,verified,selector and asset evidence,Game state renders in fixed logical coordinates with integer/nearest scaling,Other screen modes must be verified,pending
+PLT-003,platform,lifecycle,App pause/resume,new native requirement,Android lifecycle policy,Backgrounding does not advance or corrupt state and resumes safely,Android lifecycle policy pending,pending
+PLT-004,platform,performance,Result simulation responsiveness,unknown,original reference required,Direct result simulation and manager navigation complete responsively on supported Android devices; no playable-match frame-rate requirement,Result timing not measured,pending
+PLT-005,platform,source,Editable source and data,new native requirement,Project architecture policy,No required game logic or active data is opaque or embedded in DOS binaries; DEV-001 explicitly excludes interactive/watch presentation,Packaging and data schema design pending,pending
+PLT-006,platform,release,Installable APK,new native requirement,Android build pipeline,Release pipeline produces installable signed APK from clean checkout,Android project not started,pending
+QRY-001,quality,acceptance,Reference screen baseline,unknown,controlled DOSBox observation,Every SCR row has calibrated screenshot and transition evidence,Original run not performed,pending
+QRY-002,quality,acceptance,Reference behavioral baseline,unknown,controlled deterministic runs,Core rules and random behavior have repeatable expected fixtures,Seed/state instrumentation pending,pending
+QRY-003,quality,acceptance,In-scope package completeness,partial,phase-1 inventory plus PCMANAG manager/result dependencies,No resource required by manager/result-only flows is unresolved,Five MANAGER.DAT playable-match EMP files are out of scope; provenance remains unresolved,pending
+QRY-004,quality,rights,Redistribution authorization,unknown,user/legal source,Release contents have a documented authorization or replacement policy,Must be resolved before public APK,pending
+QRY-005,quality,acceptance,APK fidelity report,unknown,completed validation evidence,Every implemented requirement is classified exact/approximate/unresolved with linked evidence,Depends on all prior gates,pending
