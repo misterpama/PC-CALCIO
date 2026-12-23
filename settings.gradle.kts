@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "PCCalcio"
 include(":app")
+include(":engine")

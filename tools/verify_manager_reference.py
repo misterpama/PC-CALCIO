@@ -57,7 +57,31 @@ def project_fixture(payload, team_offset):
     return state
 
 
-def verify(reference):
+def write_engine_fixture(path, state, results):
+    seed = 1234
+    with path.open("w", encoding="ascii", newline="\n") as out:
+        def row(*fields):
+            print(*fields, sep="\t", file=out)
+
+        for result in results:
+            row("match", state["controls"][1], result["team_a_id"], result["team_b_id"], seed)
+            for side, key in enumerate(("team_a_id", "team_b_id")):
+                for player in state["teams"][result[key]]["players"]:
+                    fixed = player["fixed"]
+                    row("player", side, player["player_id"], fixed["byte_fields"][4],
+                        sum(fixed["player_attributes"][:4]) // 4, int(fixed["byte_fields"][5] == 0))
+            seed = result["final_seed"]
+            row("score", result["score_a"], result["score_b"], seed)
+            for event in result["goal_events"]:
+                row("goal", event["side"], event["player_id"], event["minute"])
+            for event in result["disciplinary_events"]:
+                row("card", event["team_id"], event["player_id"], event["discipline_code"], event["minute"])
+            for event in result["injury_events"]:
+                row("injury", event["team_id"], event["player_id"], event["round_index"], event["duration_rounds"])
+            row("end")
+
+
+def verify(reference, engine_fixture=None):
     game = {name: read_verified(reference / "game" / name, sha) for name, sha in GAME_HASHES.items()}
     for name, sha in CAPTURE_HASHES.items():
         read_verified(reference / "captures" / name, sha)
@@ -111,6 +135,8 @@ def verify(reference):
     replay_hash = digest(json.dumps(results, sort_keys=True, separators=(",", ":")).encode())
     require(replay_hash == "b43596dc9d12acb8f434fc45d4fab2397a74864bfe8dd3f4bed90787dd9cd7f1",
             "Seeded reference differs in scores, events or RNG state")
+    if engine_fixture is not None:
+        write_engine_fixture(engine_fixture, reloaded, results)
     print("Stock DOS: archive round trip, formation swap, 9 round-one scores, 5 next-round scores verified.")
     print(f"Seeded routine: {len(results)} fixtures; Brescia-Juventus "
           f"{results[0]['score_a']}-{results[0]['score_b']}; final RNG {seed}.")
@@ -119,9 +145,10 @@ def verify(reference):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", type=Path, default=Path(".analysis") / "manager-reference")
+    parser.add_argument("--engine-fixture", type=Path, help="Local output for the Kotlin differential test")
     args = parser.parse_args()
     try:
-        verify(args.reference)
+        verify(args.reference, args.engine_fixture)
     except (OSError, ValueError, oracle.manifest.ManifestError) as error:
         parser.exit(1, f"Reference verification failed: {error}\n")
 

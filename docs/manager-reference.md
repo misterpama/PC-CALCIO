@@ -14,6 +14,14 @@ commit. From the rewrite worktree, with Python and Unicorn 2.1.4:
 python tools\verify_manager_reference.py
 ```
 
+For the Kotlin match-policy differential, export the verified numeric cases
+to the ignored analysis directory and run the JVM test:
+
+```powershell
+python tools\verify_manager_reference.py --engine-fixture .analysis\manager-match.tsv
+.\gradlew.bat :engine:test '-PreferenceFixture=.analysis\manager-match.tsv'
+```
+
 ## Reproduce the flow
 
 1. Launch the unmodified DOS game normally. Select **7, Campionato Manager**.
