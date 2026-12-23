@@ -39,6 +39,13 @@ data class ClubFinance(
         return copy(repaymentWeeks = weeks)
     }
 
+    internal fun applyDecisions(decisions: MatchFinanceDecisions, isHome: Boolean): ClubFinance {
+        require(isHome || decisions.venue == null) { "Venue prices may only be set by the home club" }
+        val prices = decisions.venue ?: venue
+        require(prices.capacity == venue.capacity)
+        return copy(venue = prices, winBonus = decisions.winBonus ?: winBonus, drawBonus = decisions.drawBonus ?: drawBonus)
+    }
+
     fun settle(
         clubId: Int,
         fixture: LeagueFixture,
@@ -48,16 +55,12 @@ data class ClubFinance(
     ): WeeklyCash {
         require(fixture.involves(clubId))
         val isHome = fixture.homeId == clubId
-        require(isHome || decisions.venue == null) { "Venue prices may only be set by the home club" }
-        val prices = decisions.venue ?: venue
-        require(prices.capacity == venue.capacity)
-        val win = decisions.winBonus ?: winBonus
-        val draw = decisions.drawBonus ?: drawBonus
+        val terms = applyDecisions(decisions, isHome)
         val scored = if (isHome) score.home else score.away
         val conceded = if (isHome) score.away else score.home
         val bonus = when {
-            scored > conceded -> win
-            scored == conceded -> draw
+            scored > conceded -> terms.winBonus
+            scored == conceded -> terms.drawBonus
             else -> 0.0
         }
         val ticketRevenue = if (isHome) gate.ticketRevenue else 0L
@@ -65,14 +68,11 @@ data class ClubFinance(
         val operatingExpense = sqrt(sqrt(operatingBase / 1000.0)) * 217.0 * venue.capacity
         val interest = credit * 12.0 / 5200.0
         val installment = credit / repaymentWeeks
-        val next = copy(
+        val next = terms.copy(
             cash = cash + ticketRevenue + advertisingRevenue - operatingExpense - bonus - interest - installment,
             priorCash = cash,
             credit = credit - installment,
             repaymentWeeks = (repaymentWeeks - 1).coerceAtLeast(1),
-            venue = prices,
-            winBonus = win,
-            drawBonus = draw,
             purchased = 0,
             sold = 0,
         )

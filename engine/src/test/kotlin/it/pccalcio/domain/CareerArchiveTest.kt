@@ -100,7 +100,7 @@ class CareerArchiveTest {
         val warning = career.play(loaded) as CareerPlay.ConfirmDefections
         assertEquals(listOf(2), warning.playerIds)
         assertEquals(1, simulations)
-        val report = career.confirmDefections(warning)
+        val report = career.confirmDefections(warning) as CareerPlay.Report
         assertEquals(LeagueFixture(2, 1, 0), report.fixture)
         assertFalse(report.lineups.away.players.first { it.id == 2 }.available)
         assertEquals(42u, report.outcome.nextSeed)
@@ -161,14 +161,4 @@ class CareerArchiveTest {
         return payload.toByteArray()
     }
 
-    @Test
-    fun `two managers in one fixture pause without selecting or simulating either side`() {
-        val career = ManagerCareer(league, "test-v1", ComputerFormation { _, _, _ -> error("CPU cannot take over") })
-        val other = CareerManager("Second", 1)
-        val turn = career.start(listOf(CareerParticipant(other, initialTactic), CareerParticipant(manager, customTactic)),
-            42u, squads) as CareerTurn.HeadToHead
-        assertEquals(listOf(other, manager), turn.managers)
-        assertEquals(league.fixtures.first(), turn.fixture)
-        assertEquals(emptyList<Score>(), turn.progress.playedScores)
-    }
 }

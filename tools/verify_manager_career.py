@@ -15,6 +15,13 @@ SNAPSHOTS = {
     "next-round": (2958, "33200e3b03d58a31a139a2e684f6502138e8bc4eb89da5df74c2412991a05524"),
     "unsaved-price-draft": (2958, "33200e3b03d58a31a139a2e684f6502138e8bc4eb89da5df74c2412991a05524"),
 }
+OPENING_SNAPSHOTS = {
+    "opening-away": (2866, "4f10ada4268508ff6a5bc3d4514e17efe52482a2fdee912d6464ad4ca055b4ae"),
+    "opening-home": (2866, "4f10ada4268508ff6a5bc3d4514e17efe52482a2fdee912d6464ad4ca055b4ae"),
+    "opening-after": (2889, "4ee8f5c51060875f1fb2851ad2d35643d969245de7caf6a36d893e35060b2900"),
+    "opening-submitted-away": (2816, "117dcbba1f75161ad1c4d4044e3d890b60c5ace51c60a255457afa5de0ac0105"),
+    "opening-variant-after": (2909, "922ff8c35d8082e31812183b16aa28ec916a1024bd5b8296495968de55b2d4eb"),
+}
 SCHEDULE_OFFSET = 74
 FIXTURES_PER_DAY = 9
 LEAGUE_FIXTURES = 34 * FIXTURES_PER_DAY
@@ -41,16 +48,20 @@ def project(payload, team_offset):
         players = []
         while word(team_offset) == 2:
             player = skip_text(skip_text(team_offset + 2))
-            role, _, origin, base_position, position = payload[player:player + 5]
-            players.append((origin, base_position, position, int(role == 0)))
+            role, nationality, origin, base_position, position, status, start, duration, yellows = payload[player:player + 9]
+            rating = sum(payload[player + 23:player + 27]) // 4
+            players.append((origin, base_position, position, int(role == 0), int(bool(nationality & 0x0F)), rating,
+                            role, payload[player + 31], status, start, duration, yellows))
             team_offset = player + 32
-        clubs.append((account, players))
+        lineup = struct.unpack_from("<88H", payload, fixed)
+        training = struct.unpack_from("<3H", payload, fixed + 202)
+        clubs.append((account, players, lineup, training))
     return schedule, clubs
 
 
 def export(evidence, output):
     snapshots = {}
-    for label, (offset, expected) in SNAPSHOTS.items():
+    for label, (offset, expected) in (SNAPSHOTS | OPENING_SNAPSHOTS).items():
         payload = (evidence / f"{label}.liga").read_bytes()[20:]
         if hashlib.sha256(payload).hexdigest() != expected:
             raise ValueError(f"Unexpected payload for {label}")
@@ -71,8 +82,10 @@ def export(evidence, output):
                 raise ValueError(f"Nonconsecutive played results in {label}")
             for index in played:
                 row("score", label, *matches[index][2:])
-            for club, (account, players) in enumerate(clubs):
+            for club, (account, players, lineup, training) in enumerate(clubs):
                 row("account", label, club, *account)
+                if label == "opening-away":
+                    row("opening-club", club, *training, *lineup)
                 for index, player in enumerate(players):
                     row("player", label, club, index, *player)
 

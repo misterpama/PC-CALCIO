@@ -38,9 +38,10 @@ class SeasonReplayTest {
                 is CareerPlay.Report -> play
                 is CareerPlay.ConfirmDefections -> {
                     assertEquals(callsBefore, rules.calls)
-                    career.confirmDefections(play)
+                    career.confirmDefections(play) as CareerPlay.Report
                 }
                 is CareerPlay.Invalid -> error("Invalid formation on ${hub.fixture}: ${play.issue}")
+                is CareerPlay.Handoff -> error("Unexpected handoff in a one-manager replay")
             }
             assertEquals(callsBefore + 1, rules.calls)
             assertEquals(hub.fixture, report.fixture)

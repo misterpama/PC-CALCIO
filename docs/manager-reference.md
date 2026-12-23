@@ -101,8 +101,10 @@ The headless engine stores ten explicit championship slots. The native format
 is versioned independently from the league inputs and match rules; it is not a
 DOS `.LIGA` importer. Each record retains the managed turn's scores, seed,
 rosters, positions, player statuses, manager profiles and each active tactic.
-Version 2 added market, finance statements, and news. Version 3 adds each
-manager's training focus and still loads versions 1 and 2. An occupied slot
+Version 2 added market, finance statements, and news. Version 3 added each
+manager's training focus; versions 4 and 5 retain the archive listing's
+saving manager and CPU selection inputs. Older versions can still be read
+by engines with the inputs they need. An occupied slot
 requires explicit overwrite, saves replace the file atomically, and loading a
 missing, damaged or incompatible slot does not modify it. Starting a new
 career never reads an archive.
@@ -127,16 +129,41 @@ transfer keeps the player's origin club and base position. The archive
 round-trip retains the purchase restriction, market news, and weekly cash
 statement, but not unplayed price or bonus drafts.
 
-With `$evidence` set to the private directory of the six recorded saves:
+With `$evidence` set to the private directory of the recorded career saves:
 
 ```powershell
 python tools\verify_manager_career.py --evidence $evidence --engine-fixture "$evidence\engine-career.tsv"
 .\gradlew.bat :engine:test "-PcareerReferenceFixture=$evidence\engine-career.tsv"
 ```
 
-The verifier exports numeric projections only. The test does not establish
-two-human handoff within one fixture, CPU coaching, other market negotiations,
-home settlement or TV-rights timing, or the complete original news lifecycle.
+The verifier exports numeric projections only. This transfer trace does
+not establish other negotiations, when TV rights are posted, or the
+complete original news lifecycle.
+
+## Fresh setup, opponents, and a shared fixture
+
+The fresh DOS career started with no results at the Bari–Lazio opener.
+With both clubs managed, Lazio was first even when registered second.
+**Avversario** hands the fixture to Bari without consuming RNG or recording
+a score. Bari plays the one **Risultato** simulation. The same handoff was
+observed with registration order reversed. Loading a save written during
+Bari's turn lists Bari in the archive but returns to Lazio at the original
+fixture. A save taken after Lazio handed over retains the submitted win
+and draw bonuses. Explicitly editing prices on Bari's turn confirmed
+59,000 spectators, 1.77 billion lire of ticket income and 45 million of
+advertising income; the resulting Bari cash balance matches the engine.
+The raw Lazio cash change includes an additional 850 million lire in
+both recorded results. The engine does not yet infer eligibility or post
+it automatically.
+
+Original CPU selection reproduces the saved opening lineup and reserve
+positions of the thirteen comparison clubs, and the later club 14
+replacement lineup with unavailable starters. **Avversari** uses the
+prepared XIs; selecting a row in either XI changes the selected player's
+pitch markers without changing the lineup or starting a match. A separate
+fresh 34-round JVM run exercises generated CPU lineups and a midpoint
+archive reload; it is not the fixed-lineup differential and does not
+assert original outcomes with the fresh run's seed.
 
 ## Original Tattiche edit and reload
 

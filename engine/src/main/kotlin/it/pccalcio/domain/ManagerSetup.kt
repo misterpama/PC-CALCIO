@@ -1,0 +1,69 @@
+package it.pccalcio.domain
+
+data class OpeningClub(val tactic: Tactic, val training: TrainingFocus, val finance: ClubFinance)
+
+class ManagerSetup private constructor(
+    private val opening: CareerOpening,
+    val managers: List<CareerManager>,
+    val pendingName: String?,
+) {
+    val availableClubs: Set<Int> get() = opening.clubIds - managers.map(CareerManager::clubId).toSet()
+    val canContinue: Boolean get() = managers.isNotEmpty() && pendingName == null
+
+    fun enterName(name: String): ManagerSetup {
+        require(pendingName == null && availableClubs.isNotEmpty() && name.isNotBlank())
+        return ManagerSetup(opening, managers, name.trim())
+    }
+
+    fun selectClub(clubId: Int): ManagerSetup {
+        val name = requireNotNull(pendingName) { "Enter a manager name before selecting a club" }
+        require(clubId in availableClubs) { "Club is already managed or outside this league" }
+        return ManagerSetup(opening, managers + CareerManager(name, clubId), null)
+    }
+
+    fun continueCareer(seed: UInt): CareerTurn {
+        check(canContinue) { "Finish registering at least one manager before starting" }
+        return opening.start(managers, seed)
+    }
+
+    internal companion object {
+        fun blank(opening: CareerOpening) = ManagerSetup(opening, emptyList(), null)
+    }
+}
+
+class CareerOpening(
+    val career: ManagerCareer,
+    private val squads: SeasonSquads,
+    clubs: Map<Int, OpeningClub>,
+) {
+    private val clubs = clubs.toMap()
+    internal val clubIds: Set<Int> get() = clubs.keys
+
+    init {
+        require(this.clubs.keys == squads.clubIds && this.clubs.keys == career.season.clubNames.keys)
+        require(this.clubs.values.all { it.finance.openingRankIndex != null })
+    }
+
+    fun setup(): ManagerSetup = ManagerSetup.blank(this)
+
+    internal fun start(managers: List<CareerManager>, seed: UInt): CareerTurn {
+        val participants = managers.map { manager ->
+            val club = clubs.getValue(manager.clubId)
+            CareerParticipant(manager, club.tactic, club.training)
+        }
+        return career.start(participants, seed, squads, PlayerMarket(clubs.mapValues { it.value.finance },
+            managers.map(CareerManager::clubId).toSet()))
+    }
+
+    companion object {
+        fun original(
+            season: RegularSeason,
+            leagueVersion: String,
+            squads: SeasonSquads,
+            clubs: Map<Int, OpeningClub>,
+        ): CareerOpening {
+            val career = ManagerCareer(season, leagueVersion, OriginalComputerFormation(clubs.mapValues { it.value.tactic.matrix }))
+            return CareerOpening(career, squads, clubs)
+        }
+    }
+}

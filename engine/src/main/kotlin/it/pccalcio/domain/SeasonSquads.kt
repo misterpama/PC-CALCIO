@@ -19,6 +19,7 @@ data class SeasonPlayer(
     val name: String? = null,
     val originClubId: Int? = null,
     val basePosition: Int? = null,
+    val coaching: PlayerCoaching? = null,
 ) {
     init {
         require(accumulatedYellows in 0..255)
