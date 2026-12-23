@@ -5,7 +5,11 @@ data class OpponentSide(
     val manager: CareerManager?,
     val starters: List<SeasonPlayer>,
     val tactic: TacticMatrix,
-)
+) {
+    val averageRating: Int? get() = starters.takeIf { it.isNotEmpty() }?.let { players ->
+        players.sumOf(SeasonPlayer::rating) / players.size
+    }
+}
 
 data class OpponentMarker(
     val clubId: Int,

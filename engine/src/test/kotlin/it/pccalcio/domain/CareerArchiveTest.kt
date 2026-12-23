@@ -3,6 +3,7 @@ package it.pccalcio.domain
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.nio.file.Files
+import java.nio.file.Path
 import java.util.zip.CRC32
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -95,8 +96,31 @@ class CareerArchiveTest {
         })
         val first = career.play(career.start(manager, 40u, squads, initialTactic)) as CareerPlay.Report
         val second = career.continueAfter(first) as CareerTurn.Hub
-        CareerArchive(dir, career).save(0, second)
-        val loaded = (CareerArchive(dir, career).load(0) as CareerArchiveLoad.Loaded).hub
+        val flow = flow(career, dir)
+        val hub = flow.showHub(second)
+        val save = hub.openSaveArchive()
+        val request = save.requestSave(0)
+        val emptyListing = request.cancel()
+        assertEquals(CareerArchiveEntry.Empty, emptyListing.entries()[0])
+        val savedListing = request.confirm() as ManagerFlow.SaveArchive
+        assertEquals(CareerArchiveEntry.Saved(manager, 2), savedListing.entries()[0])
+        assertEquals(true, savedListing.requestSave(0).overwrite)
+        assertEquals(hub, savedListing.returnToHub().requestExit().cancel())
+
+        val setup = hub.requestExit().confirm().enterManager()
+        assertEquals(emptyList<CareerManager>(), setup.registration.managers)
+        assertFalse(setup.registration.canContinue)
+        val load = setup.openLoadArchive()
+        val empty = load.select(1).requestLoad().confirm() as ManagerFlow.LoadArchive
+        assertEquals(ManagerFlow.LoadFailure.EMPTY, empty.failure)
+        assertEquals(setup, empty.returnToSetup())
+        val candidate = load.select(0)
+        assertEquals(candidate, candidate.requestLoad().cancel())
+        val acknowledgement = candidate.requestLoad().confirm() as ManagerFlow.LoadAcknowledgement
+        assertEquals(1, simulations)
+        val opened = acknowledgement.acknowledge()
+        assertEquals(listOf(2), opened.restoredDefections)
+        val loaded = opened.turn
         val warning = career.play(loaded) as CareerPlay.ConfirmDefections
         assertEquals(listOf(2), warning.playerIds)
         assertEquals(1, simulations)
@@ -107,17 +131,29 @@ class CareerArchiveTest {
         assertEquals(2, simulations)
     }
 
+    private fun flow(career: ManagerCareer, directory: Path): ManagerFlow {
+        val account = ClubFinance(100_000.0, 100_000.0, 0.0, 1, VenuePrices(10_000, 25_000, 1_000_000),
+            openingRankIndex = 0)
+        val opening = CareerOpening(career, squads, league.clubNames.mapValues {
+            OpeningClub(initialTactic, TrainingFocus(), account)
+        })
+        return ManagerFlow(opening, directory)
+    }
+
     @Test
     fun `legacy career archives reopen with their saved tactic and default training`() {
         val directory = folder.newFolder().toPath()
         val career = ManagerCareer(league, "test-v1", neutralFormation)
         val archive = CareerArchive(directory, career)
-        for (version in 1..2) {
+        for (version in listOf(1, 2, 5)) {
             Files.write(directory.resolve("career-$version.pcc"), legacyPayload(version))
             val loaded = (archive.load(version) as CareerArchiveLoad.Loaded).hub
             assertEquals(listOf(CareerParticipant(manager, customTactic)), loaded.participants)
             assertEquals(42u, loaded.turn.seed)
-            assertEquals(squads.roster(0), loaded.squads.roster(0))
+            val expected = squads.roster(0).map {
+                if (version < 5) it else it.copy(coaching = PlayerCoaching(PlayerRole.DEFENDER, 99))
+            }
+            assertEquals(expected, loaded.squads.roster(0))
             assertEquals(null, loaded.finance)
         }
     }
@@ -129,13 +165,15 @@ class CareerArchiveTest {
             output.writeInt(version)
             output.writeUTF("test-v1")
             output.writeUTF(OriginalMatchRules.version)
-            if (version == 2) output.writeInt(1)
+            if (version >= 2) output.writeInt(1)
             output.writeUTF(manager.name)
             output.writeInt(manager.clubId)
             if (version == 1) output.writeInt(42)
             output.writeUTF(customTactic.name)
             customTactic.matrix.words().forEach(output::writeByte)
-            if (version == 2) output.writeInt(42)
+            if (version >= 3) repeat(3) { output.writeByte(25) }
+            if (version >= 4) output.writeInt(manager.clubId)
+            if (version >= 2) output.writeInt(42)
             output.writeInt(0)
             repeat(2) { club ->
                 output.writeInt(squads.roster(club).size)
@@ -147,10 +185,14 @@ class CareerArchiveTest {
                     output.writeBoolean(player.foreign)
                     output.writeByte(0)
                     output.writeByte(0)
-                    if (version == 2) repeat(3) { output.writeBoolean(false) }
+                    if (version >= 2) repeat(3) { output.writeBoolean(false) }
+                    if (version >= 5) {
+                        output.writeByte(PlayerRole.DEFENDER.ordinal)
+                        output.writeByte(99)
+                    }
                 }
             }
-            if (version == 2) {
+            if (version >= 2) {
                 output.writeBoolean(false)
                 output.writeInt(0)
                 output.writeInt(0)

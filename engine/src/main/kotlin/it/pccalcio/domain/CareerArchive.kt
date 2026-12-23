@@ -177,6 +177,13 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         writeNullableInt(player.basePosition)
         writeByte(player.coaching?.role?.ordinal ?: -1)
         player.coaching?.let { writeByte(it.selectionFactor) }
+        writeBoolean(player.skills != null)
+        player.skills?.let {
+            writeByte(it.speed)
+            writeByte(it.endurance)
+            writeByte(it.agility)
+            writeByte(it.quality)
+        }
     }
 
     private fun DataInputStream.readPlayer(version: Int): SeasonPlayer {
@@ -195,7 +202,9 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         val role = if (version < 5) -1 else readByte().toInt()
         require(role in -1..PlayerRole.entries.lastIndex)
         val coaching = if (role < 0) null else PlayerCoaching(PlayerRole.entries[role], readUnsignedByte())
-        return SeasonPlayer(id, position, rating, absence, cards, goalkeeper, foreign, name, origin, basePosition, coaching)
+        val skills = if (version >= 6 && readBoolean())
+            PlayerSkills(readUnsignedByte(), readUnsignedByte(), readUnsignedByte(), readUnsignedByte()) else null
+        return SeasonPlayer(id, position, rating, absence, cards, goalkeeper, foreign, name, origin, basePosition, coaching, skills)
     }
 
     private fun DataOutputStream.writeMarket(market: PlayerMarket?) {
@@ -293,7 +302,7 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
 
     private companion object {
         const val MAGIC = 0x50434341
-        const val FORMAT = 5
+        const val FORMAT = 6
         const val MAX_BYTES = 1_048_576
         const val MAX_ROSTER = 128
     }

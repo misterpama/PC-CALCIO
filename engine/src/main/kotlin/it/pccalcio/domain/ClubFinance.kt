@@ -43,7 +43,7 @@ data class ClubFinance(
         require(isHome || decisions.venue == null) { "Venue prices may only be set by the home club" }
         val prices = decisions.venue ?: venue
         require(prices.capacity == venue.capacity)
-        return copy(venue = prices, winBonus = decisions.winBonus ?: winBonus, drawBonus = decisions.drawBonus ?: drawBonus)
+        return copy(venue = prices, winBonus = decisions.winBonus, drawBonus = decisions.drawBonus)
     }
 
     fun settle(
@@ -51,16 +51,14 @@ data class ClubFinance(
         fixture: LeagueFixture,
         score: Score,
         gate: MatchGate,
-        decisions: MatchFinanceDecisions = MatchFinanceDecisions(),
     ): WeeklyCash {
         require(fixture.involves(clubId))
         val isHome = fixture.homeId == clubId
-        val terms = applyDecisions(decisions, isHome)
         val scored = if (isHome) score.home else score.away
         val conceded = if (isHome) score.away else score.home
         val bonus = when {
-            scored > conceded -> terms.winBonus
-            scored == conceded -> terms.drawBonus
+            scored > conceded -> winBonus
+            scored == conceded -> drawBonus
             else -> 0.0
         }
         val ticketRevenue = if (isHome) gate.ticketRevenue else 0L
@@ -68,7 +66,7 @@ data class ClubFinance(
         val operatingExpense = sqrt(sqrt(operatingBase / 1000.0)) * 217.0 * venue.capacity
         val interest = credit * 12.0 / 5200.0
         val installment = credit / repaymentWeeks
-        val next = terms.copy(
+        val next = copy(
             cash = cash + ticketRevenue + advertisingRevenue - operatingExpense - bonus - interest - installment,
             priorCash = cash,
             credit = credit - installment,
@@ -84,13 +82,52 @@ data class ClubFinance(
     }
 }
 
-data class MatchFinanceDecisions(val venue: VenuePrices? = null, val winBonus: Double? = null, val drawBonus: Double? = null) {
+enum class PriceControl(internal val step: Int, internal val limits: IntRange) {
+    TICKETS(5_000, 15_000..45_000),
+    ADVERTISING(500_000, 1_000_000..4_000_000),
+}
+
+enum class ResultBonus { WIN, DRAW }
+
+enum class Adjustment(internal val delta: Int) { DECREASE(-1), INCREASE(1) }
+
+data class MatchFinanceDecisions(
+    val venue: VenuePrices? = null,
+    val winBonus: Double = 0.0,
+    val drawBonus: Double = 0.0,
+) {
     init {
         if (venue != null) {
             require(venue.ticketPrice in 15_000..45_000 && venue.ticketPrice % 5_000 == 0)
             require(venue.advertisingPrice in 1_000_000..4_000_000 && venue.advertisingPrice % 500_000 == 0)
         }
-        require(listOfNotNull(winBonus, drawBonus).all { it.isFinite() && it >= 0 })
+        require(listOf(winBonus, drawBonus).all { it.isFinite() && it >= 0 })
+    }
+
+    internal fun adjustPrice(control: PriceControl, direction: Adjustment, currentVenue: VenuePrices): MatchFinanceDecisions {
+        val prices = venue ?: currentVenue
+        fun adjust(value: Int) = (value + control.step * direction.delta).coerceIn(control.limits)
+        return copy(venue = when (control) {
+            PriceControl.TICKETS -> prices.copy(ticketPrice = adjust(prices.ticketPrice))
+            PriceControl.ADVERTISING -> prices.copy(advertisingPrice = adjust(prices.advertisingPrice))
+        })
+    }
+
+    internal fun adjustBonus(bonus: ResultBonus, direction: Adjustment, operatingBase: Double): MatchFinanceDecisions {
+        val current = when (bonus) {
+            ResultBonus.WIN -> winBonus
+            ResultBonus.DRAW -> drawBonus
+        }
+        val step = operatingBase / 1_000.0 + 200_000_000.0 / 17
+        val updated = when (direction) {
+            Adjustment.DECREASE -> (current - step).coerceAtLeast(0.0)
+            // The original checks the threshold before adding a full step.
+            Adjustment.INCREASE -> if (current < operatingBase / 30.0) current + step else current
+        }
+        return when (bonus) {
+            ResultBonus.WIN -> copy(winBonus = updated)
+            ResultBonus.DRAW -> copy(drawBonus = updated)
+        }
     }
 }
 

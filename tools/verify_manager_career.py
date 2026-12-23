@@ -49,9 +49,10 @@ def project(payload, team_offset):
         while word(team_offset) == 2:
             player = skip_text(skip_text(team_offset + 2))
             role, nationality, origin, base_position, position, status, start, duration, yellows = payload[player:player + 9]
-            rating = sum(payload[player + 23:player + 27]) // 4
+            skills = payload[player + 23:player + 27]
+            rating = sum(skills) // 4
             players.append((origin, base_position, position, int(role == 0), int(bool(nationality & 0x0F)), rating,
-                            role, payload[player + 31], status, start, duration, yellows))
+                            role, payload[player + 31], status, start, duration, yellows, *skills))
             team_offset = player + 32
         lineup = struct.unpack_from("<88H", payload, fixed)
         training = struct.unpack_from("<3H", payload, fixed + 202)

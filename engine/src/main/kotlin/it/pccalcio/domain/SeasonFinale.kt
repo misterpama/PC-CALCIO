@@ -21,8 +21,6 @@ sealed interface SeasonFinale {
             return Champion(champion, completed.progress, report, outcome.nextSeed)
         }
     }
-
-    class UnresolvedTie internal constructor(val clubs: List<Int>) : SeasonFinale
 }
 
 class PlayoffReport internal constructor(
@@ -38,10 +36,7 @@ fun RegularSeasonTurn.Complete.finale(): SeasonFinale {
     check(progress.completedMatchdays == 34) { "The championship requires 34 completed matchdays" }
     val standings = progress.standings()
     val leaders = standings.takeWhile { it.points == standings.first().points }
-    val first = leaders.first().clubId
-    return when (leaders.size) {
-        1 -> SeasonFinale.Champion(first, progress, null, seed)
-        2 -> SeasonFinale.Playoff(LeagueFixture(35, first, leaders[1].clubId), this)
-        else -> SeasonFinale.UnresolvedTie(leaders.map { it.clubId })
-    }
+    if (leaders.size == 1) return SeasonFinale.Champion(leaders.single().clubId, progress, null, seed)
+    val (first, second) = progress.headToHeadStandings(leaders.map(LeagueStanding::clubId).toSet())
+    return SeasonFinale.Playoff(LeagueFixture(35, first.clubId, second.clubId), this)
 }

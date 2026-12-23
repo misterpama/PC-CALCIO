@@ -74,7 +74,7 @@ data class TacticEditor private constructor(
 
     fun finishSelection(): TacticEditor = copy(selectedStarter = null)
 
-    fun choosePreset(tactic: Tactic): TacticEditor = copy(current = tactic, selectedStarter = null)
+    fun choosePreset(preset: TacticPreset): TacticEditor = copy(current = preset.tactic, selectedStarter = null)
 
     fun adjustTraining(area: TrainingArea, direction: Int): TacticEditor = copy(training = training.adjust(area, direction))
 

@@ -174,11 +174,16 @@ class ManagerCareer(
     fun changeRepaymentTerm(hub: CareerTurn.Hub, weeks: Int): CareerTurn.Hub =
         changeAccount(hub) { it.changeTerm(hub.fixture.matchday, weeks) }
 
-    fun setMatchFinanceDecisions(hub: CareerTurn.Hub, decisions: MatchFinanceDecisions): CareerTurn.Hub {
-        require(hub.owner === this && hub.finance != null)
-        val venue = decisions.venue
-        require(venue == null || hub.fixture.homeId == hub.manager.clubId && venue.capacity == hub.finance?.venue?.capacity)
-        return rebuild(hub, hub.state, decisions)
+    fun adjustVenuePrice(hub: CareerTurn.Hub, control: PriceControl, direction: Adjustment): CareerTurn.Hub {
+        require(hub.owner === this && hub.fixture.homeId == hub.manager.clubId)
+        val finance = requireNotNull(hub.finance)
+        return rebuild(hub, hub.state, hub.financeDecisions.adjustPrice(control, direction, finance.venue))
+    }
+
+    fun adjustMatchBonus(hub: CareerTurn.Hub, bonus: ResultBonus, direction: Adjustment): CareerTurn.Hub {
+        require(hub.owner === this)
+        val finance = requireNotNull(hub.finance)
+        return rebuild(hub, hub.state, hub.financeDecisions.adjustBonus(bonus, direction, finance.operatingBase))
     }
 
     fun purchase(hub: CareerTurn.Hub, listing: MarketListing, offer: Long): CareerTransfer {
@@ -239,8 +244,11 @@ class ManagerCareer(
         var state = applyMatch(hub.state, prepared, report.match)
         hub.state.market?.let { market ->
             val statements = listOf(fixture.homeId, fixture.awayId).filter { it in hub.state.managedClubs }.associateWith { club ->
-                val decisions = if (club == hub.manager.clubId) hub.financeDecisions else MatchFinanceDecisions()
-                market.accounts.getValue(club).settle(club, fixture, report.match.outcome.score, requireNotNull(gate), decisions)
+                val account = market.accounts.getValue(club)
+                val terms = if (club == hub.manager.clubId)
+                    account.applyDecisions(hub.financeDecisions, isHome = fixture.homeId == club) else account
+                terms.settle(club, fixture, report.match.outcome.score, requireNotNull(gate))
+                    .copy(previous = account)
             }
             state = state.copy(market = market.withAccounts(statements.mapValues { it.value.current }),
                 statements = state.statements + statements)

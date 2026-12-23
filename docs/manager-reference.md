@@ -88,10 +88,12 @@ python tools\verify_manager_reference.py --reference $reference --engine-fixture
 .\gradlew.bat :engine:test "-PreferenceFixture=$evidence\engine-match.tsv" "-PseasonReferenceFixture=$evidence\engine-season.tsv"
 ```
 
-The two-finalist playoff and its 5–4 penalty outcome on a draw are tested with a
-constructed tied season, based on the recovered original result branch. This
-is not an original-playoff screen replay. A tie among more than two leaders is
-reported as unresolved. The headless test uses recorded player positions
+The playoff uses a mini-table containing only matches among the clubs tied
+on points. It takes the highest two on head-to-head points, goal difference,
+goals for, and club name, in that order. A constructed three-leader case runs
+through the recovered DOS selection routine and compares the same fixture in
+Kotlin. The 5–4 penalty outcome on a drawn playoff is also tested. These are
+not original-playoff screen replays. The headless season uses recorded player positions
 instead of a CPU lineup selection policy. It does not exercise market or cash
 changes, multiple-manager handoffs, or Android navigation.
 
@@ -103,11 +105,15 @@ DOS `.LIGA` importer. Each record retains the managed turn's scores, seed,
 rosters, positions, player statuses, manager profiles and each active tactic.
 Version 2 added market, finance statements, and news. Version 3 added each
 manager's training focus; versions 4 and 5 retain the archive listing's
-saving manager and CPU selection inputs. Older versions can still be read
+saving manager and CPU selection inputs. Version 6 retains player skills.
+Older versions can still be read
 by engines with the inputs they need. An occupied slot
 requires explicit overwrite, saves replace the file atomically, and loading a
 missing, damaged or incompatible slot does not modify it. Starting a new
-career never reads an archive.
+career never reads an archive. The headless Manager flow keeps save and exit
+confirmations separate from the hub, returns to the archive after saving, and
+requires explicit load confirmation and acknowledgement. Cancel leaves the
+previous setup or hub intact; leaving and reentering Manager opens blank setup.
 
 Formation preflight presents a decision without simulating the match. The
 managed result produces a report with the actual lineups, outcome and gate
@@ -124,7 +130,7 @@ The test uses the recorded scores to isolate career transitions from match
 simulation. It compares all three fixture handoffs, the 200 million lire
 credit, its change from one to three weeks, a 1.117 billion lire purchase
 from Lazio, the buyer's cash/ledger and both teams' roster order, and the
-next installment and post-match cash. Lazio's cash is unchanged. The
+next installment and post-match cash. Lazio's cash is unchanged by the transfer. The
 transfer keeps the player's origin club and base position. The archive
 round-trip retains the purchase restriction, market news, and weekly cash
 statement, but not unplayed price or bonus drafts.
@@ -152,15 +158,22 @@ fixture. A save taken after Lazio handed over retains the submitted win
 and draw bonuses. Explicitly editing prices on Bari's turn confirmed
 59,000 spectators, 1.77 billion lire of ticket income and 45 million of
 advertising income; the resulting Bari cash balance matches the engine.
-The raw Lazio cash change includes an additional 850 million lire in
-both recorded results. The engine does not yet infer eligibility or post
-it automatically.
+The stock **Decisioni** controls change home ticket and advertising prices
+in 5,000- and 500,000-lire steps. Win and draw bonuses are separate match
+drafts, each using `operatingBase / 1000 + 200,000,000 / 17` per press.
+The engine repeats the stock check before increasing the bonus; decreasing
+clamps to zero. A new match draft starts at zero rather than carrying forward
+the previous bonus. Lazio in both opening traces and Juventus in the two-manager
+trace received an additional 850 million lire, but Bari and Inter did not.
+The engine does not yet reproduce that eligibility or post it automatically.
 
 Original CPU selection reproduces the saved opening lineup and reserve
 positions of the thirteen comparison clubs, and the later club 14
 replacement lineup with unavailable starters. **Avversari** uses the
 prepared XIs; selecting a row in either XI changes the selected player's
-pitch markers without changing the lineup or starting a match. A separate
+pitch markers without changing the lineup or starting a match. The recorded
+Bari and Lazio XI averages are 74 and 80, and the engine retains player
+attributes across save and load. A separate
 fresh 34-round JVM run exercises generated CPU lineups and a midpoint
 archive reload; it is not the fixed-lineup differential and does not
 assert original outcomes with the fresh run's seed.
@@ -195,6 +208,11 @@ python tools\verify_manager_reference.py --reference $reference --engine-fixture
 python tools\verify_manager_tactics.py --reference $reference --evidence $evidence --engine-fixture "$evidence\engine-tactic.tsv"
 .\gradlew.bat :engine:test "-PreferenceFixture=$evidence\engine-match.tsv" "-PtacticReferenceFixture=$evidence\engine-tactic.tsv"
 ```
+
+The editor offers all six stock presets in the original order; their
+coordinates are compared to the reference tables. Passing `--preset-archive`
+with the pinned `TACTIC.000` additionally verifies the saved `Tattica 3-4-3`
+name and matrix.
 
 The tactics verifier pins both tactic files and the three post-edit
 career saves. It checks all matrix words, the owner and name, the

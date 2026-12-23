@@ -8,6 +8,14 @@ data class PlayerAbsence(val cause: AbsenceCause, val startRound: Int, val durat
     }
 }
 
+data class PlayerSkills(val speed: Int, val endurance: Int, val agility: Int, val quality: Int) {
+    init {
+        require(listOf(speed, endurance, agility, quality).all { it in 0..255 })
+    }
+
+    val average: Int get() = (speed + endurance + agility + quality) / 4
+}
+
 data class SeasonPlayer(
     val id: Int,
     val position: Int,
@@ -20,10 +28,14 @@ data class SeasonPlayer(
     val originClubId: Int? = null,
     val basePosition: Int? = null,
     val coaching: PlayerCoaching? = null,
+    val skills: PlayerSkills? = null,
 ) {
     init {
         require(accumulatedYellows in 0..255)
+        require(skills == null || skills.average == rating)
     }
+
+    val energy: Int? get() = coaching?.selectionFactor
 
     internal fun afterRound(round: Int): SeasonPlayer {
         val remaining = absence?.takeIf { round - it.startRound < it.duration }

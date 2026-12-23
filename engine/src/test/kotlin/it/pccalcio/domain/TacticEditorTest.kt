@@ -41,11 +41,16 @@ class TacticEditorTest {
         val starting = Tactic("Home", matrix)
         val selected = TacticEditor(starting).selectStarter(2).moveSelectedTo(TacticalPosition(4, 3)).finishSelection()
         val archived = selected.archive("REF")
-        val preset = Tactic("Preset", matrix)
-        val loaded = selected.choosePreset(preset).load(archived)
+        val preset = selected.adjustTraining(TrainingArea.DEFENCE, -1).selectStarter(3)
+            .choosePreset(TacticPreset.THREE_FOUR_THREE)
+        assertNull(preset.selectedStarter)
+        assertEquals("Tattica 3-4-3", preset.current.name)
+        assertEquals(TacticalPosition(4, 7), preset.current.matrix.position(2, TacticalPhase.ATTACK))
+        val loaded = preset.load(archived)
 
         assertEquals("REF", archived.managerName)
         assertEquals(selected.current, loaded.current)
+        assertEquals(24, loaded.training.defence)
     }
 
     @Test
@@ -85,8 +90,13 @@ class TacticEditorTest {
         val loadedTactic = TacticArchive(directory).load(saved.slot) as TacticArchiveEntry.Saved
         assertEquals(ArchivedTactic(defence.editor.current, manager.name), loadedTactic.tactic)
         assertEquals(clock.instant(), loadedTactic.savedAt)
-        val tempPreset = Tactic("Preset", originalMatrix)
-        val afterPreset = defence.edit { choosePreset(tempPreset).load(loadedTactic.tactic) }
+        val presetNames = reference.keys.filter { it.startsWith("Tattica ") }
+        val stockPresets = TacticPreset.entries.map { preset -> defence.edit { choosePreset(preset) }.editor }
+        assertEquals(presetNames, stockPresets.map { it.current.name })
+        stockPresets.forEach { editor ->
+            assertEquals(reference.getValue(editor.current.name), editor.current.matrix to editor.training)
+        }
+        val afterPreset = defence.edit { choosePreset(TacticPreset.THREE_FOUR_THREE).load(loadedTactic.tactic) }
         assertEquals(defence.editor.current, afterPreset.editor.current)
         championship.save(0, career.leaveTactics(afterPreset))
         val loadedCareer = (restartArchives.load(0) as CareerArchiveLoad.Loaded).hub
@@ -106,7 +116,7 @@ class TacticEditorTest {
         restartArchives.save(0, attackHub, overwrite = true)
 
         val cancelled = restart.leaveTactics(restart.openTactics(attackHub).edit {
-            adjustTraining(TrainingArea.DEFENCE, -1).choosePreset(tempPreset).confirmCancelChanges()
+            adjustTraining(TrainingArea.DEFENCE, -1).choosePreset(TacticPreset.THREE_FOUR_THREE).confirmCancelChanges()
         })
         restartArchives.save(1, cancelled)
         val restored = (restartArchives.load(1) as CareerArchiveLoad.Loaded).hub

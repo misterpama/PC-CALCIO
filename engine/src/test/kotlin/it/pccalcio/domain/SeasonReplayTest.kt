@@ -90,11 +90,17 @@ class SeasonReplayTest {
     @Test
     fun `two leaders tied on points play for the title and a draw uses the original penalty result`() {
         val clubs = mapOf(0 to "A", 1 to "B", 2 to "C", 3 to "D")
-        val fixtures = (1..34).flatMap { day -> listOf(LeagueFixture(day, 0, 2), LeagueFixture(day, 1, 3)) }
+        val fixtures = listOf(LeagueFixture(1, 1, 0), LeagueFixture(1, 2, 3),
+            LeagueFixture(2, 0, 2), LeagueFixture(2, 1, 3),
+            LeagueFixture(3, 0, 3), LeagueFixture(3, 1, 2)) +
+            (4..34).flatMap { day -> listOf(LeagueFixture(day, 0, 2), LeagueFixture(day, 1, 3)) }
         val season = RegularSeason(clubs, fixtures)
+        val scores = listOf(Score(1, 0), Score(0, 0), Score(5, 0), Score(0, 1), Score(1, 0), Score(1, 0)) +
+            List(62) { Score(0, 0) }
         val completed = RegularSeasonTurns(1).resume(
-            season.progress(List(34) { listOf(Score(1, 0), Score(2, 0)) }.flatten()), 42u,
+            season.progress(scores), 42u,
         ) as RegularSeasonTurn.Complete
+        assertEquals(listOf(0, 1), completed.progress.standings().take(2).map(LeagueStanding::clubId))
         val playoff = completed.finale() as SeasonFinale.Playoff
         val squads = SeasonSquads(clubs.keys.associateWith { listOf(SeasonPlayer(0, 1, 50)) })
         val result = playoff.play(squads, object : MatchRules {
@@ -113,6 +119,24 @@ class SeasonReplayTest {
         assertEquals(Score(1, 1), result.playoff.outcome.score)
         assertEquals(43u, result.nextSeed)
         assertEquals(completed.progress.standings(), result.regularSeason.standings())
+    }
+
+    @Test
+    fun `three title contenders are reduced to two by the results between the tied clubs`() {
+        val clubs = mapOf(0 to "A", 1 to "B", 2 to "C", 3 to "D")
+        val fixtures = (1..34).flatMap { day ->
+            when (day % 3) {
+                1 -> listOf(LeagueFixture(day, 0, 1), LeagueFixture(day, 2, 3))
+                2 -> listOf(LeagueFixture(day, 2, 0), LeagueFixture(day, 1, 3))
+                else -> listOf(LeagueFixture(day, 1, 2), LeagueFixture(day, 0, 3))
+            }
+        }
+        val scores = listOf(Score(2, 0), Score(9, 0), Score(1, 0), Score(1, 0), Score(4, 0), Score(10, 0)) +
+            List(62) { Score(0, 0) }
+        val progress = RegularSeason(clubs, fixtures).progress(scores)
+        assertEquals(listOf(0, 2, 1), progress.standings().take(3).map(LeagueStanding::clubId))
+        val complete = RegularSeasonTurns(0).resume(progress, 22u) as RegularSeasonTurn.Complete
+        assertEquals(LeagueFixture(35, 1, 0), (complete.finale() as SeasonFinale.Playoff).fixture)
     }
 
     private class ReplayRules(private val cases: List<ReferenceMatch>) : MatchRules {

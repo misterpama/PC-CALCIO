@@ -115,16 +115,26 @@ class CareerReferenceTest {
         val awaySelection = homeSelection.select(lazio.clubId, 2)
         assertEquals(bari, homeSelection.home.manager)
         assertEquals(lazio, awaySelection.away.manager)
+        assertEquals(74, opponents.home.averageRating)
+        assertEquals(80, opponents.away.averageRating)
         assertEquals(bari.clubId, homeSelection.marker?.clubId)
         assertEquals(awaySelection.away.starters[1], awaySelection.marker?.player)
+        assertEquals(PlayerSkills(73, 76, 77, 77), awaySelection.marker?.player?.skills)
+        assertEquals(99, awaySelection.marker?.player?.energy)
+        assertEquals(PlayerRole.DEFENDER, awaySelection.marker?.player?.coaching?.role)
         assertEquals(away.tactic.matrix.position(2, TacticalPhase.ATTACK), awaySelection.marker?.attack)
         assertEquals(evidence.scores(start), away.progress.playedScores)
         val reversed = setup.enterName(lazio.name).selectClub(lazio.clubId).enterName(bari.name).selectClub(bari.clubId)
         assertEquals(lazio, (reversed.continueCareer(100u) as CareerTurn.Hub).manager)
 
         val expectedAway = evidence.account(submitted, lazio.clubId)
-        val withBonus = career.setMatchFinanceDecisions(away,
-            MatchFinanceDecisions(winBonus = expectedAway.winBonus, drawBonus = expectedAway.drawBonus))
+        fun enterBonuses(hub: CareerTurn.Hub) = career.adjustMatchBonus(
+            career.adjustMatchBonus(hub, ResultBonus.WIN, Adjustment.INCREASE), ResultBonus.DRAW, Adjustment.INCREASE)
+        val withBonus = enterBonuses(away)
+        assertEquals(expectedAway.winBonus, withBonus.financeDecisions.winBonus, 0.000001)
+        assertEquals(expectedAway.drawBonus, withBonus.financeDecisions.drawBonus, 0.000001)
+        assertEquals(0.0, career.adjustMatchBonus(withBonus, ResultBonus.DRAW, Adjustment.DECREASE)
+            .financeDecisions.drawBonus, 0.000001)
         assertEquals(away.finance, withBonus.finance)
         val home = (career.play(withBonus) as CareerPlay.Handoff).hub
         assertEquals(bari, home.manager)
@@ -140,11 +150,25 @@ class CareerReferenceTest {
         val reloaded = (archive.load(0) as CareerArchiveLoad.Loaded).hub
         assertEquals(lazio, reloaded.manager)
         assertEquals(expectedAway, reloaded.finance)
-        val resumedHome = (career.play(reloaded) as CareerPlay.Handoff).hub
+        assertEquals(MatchFinanceDecisions(), reloaded.financeDecisions)
+        assertEquals(opponents.away.starters, career.inspectOpponents(reloaded).away.starters)
+        val resumedHome = (career.play(enterBonuses(reloaded)) as CareerPlay.Handoff).hub
 
         val expectedHome = evidence.account(finished, bari.clubId)
-        val report = career.play(career.setMatchFinanceDecisions(resumedHome, MatchFinanceDecisions(venue = expectedHome.venue)))
-            as CareerPlay.Report
+        val venueDraft = career.adjustVenuePrice(
+            career.adjustVenuePrice(resumedHome, PriceControl.TICKETS, Adjustment.INCREASE),
+            PriceControl.ADVERTISING, Adjustment.INCREASE)
+        assertEquals(expectedHome.venue, venueDraft.financeDecisions.venue)
+        val maxTickets = (1..10).fold(venueDraft) { hub, _ ->
+            career.adjustVenuePrice(hub, PriceControl.TICKETS, Adjustment.INCREASE)
+        }
+        assertEquals(expectedHome.venue.copy(ticketPrice = 45_000), maxTickets.financeDecisions.venue)
+        val maxBonus = (1..100).fold(away) { hub, _ ->
+            career.adjustMatchBonus(hub, ResultBonus.WIN, Adjustment.INCREASE)
+        }
+        assertEquals(22 * expectedAway.winBonus, maxBonus.financeDecisions.winBonus, 0.000001)
+        assertEquals(0.0, maxBonus.financeDecisions.drawBonus, 0.000001)
+        val report = career.play(venueDraft) as CareerPlay.Report
         assertEquals(listOf(fixture), calls)
         assertEquals(fixture, report.fixture)
         assertEquals(originalScores.first(), report.outcome.score)
@@ -197,7 +221,7 @@ class CareerReferenceTest {
         assertEquals(inter.tactic, interTurn.tactic)
         assertEquals(evidence.account("second-manager", 12), interTurn.finance)
         assertThrows(IllegalArgumentException::class.java) {
-            career.setMatchFinanceDecisions(interTurn, MatchFinanceDecisions(venue = VenuePrices(85_847, 30_000, 1_500_000)))
+            career.adjustVenuePrice(interTurn, PriceControl.TICKETS, Adjustment.INCREASE)
         }
 
         val expectedCredit = evidence.account("credit", 12)
@@ -222,8 +246,11 @@ class CareerReferenceTest {
         val pathToSlots = folder.newFolder().toPath()
         val archive = CareerArchive(pathToSlots, career)
         val expectedNext = evidence.account("next-round", 12)
-        val bonusDraft = MatchFinanceDecisions(winBonus = expectedNext.winBonus, drawBonus = expectedNext.drawBonus)
-        val edited = career.setMatchFinanceDecisions(purchased, bonusDraft)
+        fun offerBonuses(hub: CareerTurn.Hub) = career.adjustMatchBonus(
+            career.adjustMatchBonus(hub, ResultBonus.WIN, Adjustment.INCREASE), ResultBonus.DRAW, Adjustment.INCREASE)
+        val edited = offerBonuses(purchased)
+        assertEquals(expectedNext.winBonus, edited.financeDecisions.winBonus, 0.000001)
+        assertEquals(expectedNext.drawBonus, edited.financeDecisions.drawBonus, 0.000001)
         archive.save(0, edited)
         val loaded = (archive.load(0) as CareerArchiveLoad.Loaded).hub
         assertEquals(participants, loaded.participants)
@@ -234,7 +261,7 @@ class CareerReferenceTest {
         val refused = career.purchase(loaded, MarketListing(3, 5, price), price) as CareerTransfer.Rejected
         assertEquals(TransferIssue.ALREADY_PURCHASED, refused.issue)
 
-        val interReport = career.play(career.setMatchFinanceDecisions(loaded, bonusDraft)) as CareerPlay.Report
+        val interReport = career.play(offerBonuses(loaded)) as CareerPlay.Report
         assertEquals(recorded[8], interReport.outcome.score)
         val next = career.continueAfter(interReport) as CareerTurn.Hub
         assertEquals(LeagueFixture(2, 12, 6), next.fixture)
@@ -247,8 +274,9 @@ class CareerReferenceTest {
             cash.current)
         assertEquals(purchased.finance, cash.previous)
 
-        val homeDraft = career.setMatchFinanceDecisions(next,
-            MatchFinanceDecisions(venue = VenuePrices(85_847, 30_000, 1_500_000)))
+        val homeDraft = career.adjustVenuePrice(
+            career.adjustVenuePrice(next, PriceControl.TICKETS, Adjustment.INCREASE),
+            PriceControl.ADVERTISING, Adjustment.INCREASE)
         archive.save(1, homeDraft)
         val reopenedCareer = ManagerCareer(evidence.season, "career-reference", ComputerFormation { _, _, _ -> emptyMap() }, rules)
         val reopened = (CareerArchive(pathToSlots, reopenedCareer).load(1) as CareerArchiveLoad.Loaded).hub
@@ -299,7 +327,8 @@ class CareerReferenceTest {
                     SeasonPlayer(id, position, row[9].toInt(), absence, row[15].toInt(),
                         goalkeeper = keeper == 1, foreign = row[8] == "1", name = "Player $club-$id",
                         originClubId = origin, basePosition = base,
-                        coaching = PlayerCoaching(PlayerRole.entries[row[10].toInt()], row[11].toInt()))
+                        coaching = PlayerCoaching(PlayerRole.entries[row[10].toInt()], row[11].toInt()),
+                        skills = PlayerSkills(row[16].toInt(), row[17].toInt(), row[18].toInt(), row[19].toInt()))
                 }
             })
 

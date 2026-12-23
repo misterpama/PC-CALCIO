@@ -25,7 +25,7 @@ ARCHIVES = {
 }
 
 
-def verify(reference, evidence, output=None):
+def verify(reference, evidence, output=None, preset_archive=None):
     offset, expected = STATES["after-round"]
     initial = read_verified(reference / "states" / "after-round.liga", expected, skip=ARCHIVE_PREFIX)
     states = {"initial": project_fixture(initial, offset)}
@@ -62,10 +62,19 @@ def verify(reference, evidence, output=None):
         require(bytes.fromhex(tactic["metadata_raw_hex"]).split(b"\0", 1)[0] == b"REF",
                 f"{label}: original tactic owner differs")
 
+    if preset_archive is not None:
+        raw = read_verified(preset_archive, "df2db5f5683cb77ddef02dcbe9e56918d52c139e021e49d911cfb342404fc8dc")
+        tactic = manifest.parse_pc_tactic_file(raw)
+        require(tuple(tactic["lineup_words"]) == manifest.PC_TACTIC_PRESETS["3-4-3"], "Unexpected saved preset matrix")
+        require(bytes.fromhex(tactic["name_raw_hex"]).split(b"\0", 1)[0] == b"Tattica 3-4-3",
+                "Unexpected saved preset name")
+
     if output is not None:
         with output.open("w", encoding="ascii", newline="\n") as destination:
             for label, matrix in matrices.items():
                 print(label, *matrix, *training[label], sep="\t", file=destination)
+            for label, matrix in manifest.PC_TACTIC_PRESETS.items():
+                print(f"Tattica {label}", *matrix, *training["initial"], sep="\t", file=destination)
 
     print("Stock DOS: defence and attack edits match both archives; Annulla restores the matrix but not training.")
 
@@ -75,9 +84,10 @@ def main():
     parser.add_argument("--reference", type=Path, required=True, help="Pinned Manager reference directory")
     parser.add_argument("--evidence", type=Path, required=True, help="Directory with the five saved tactic fixtures")
     parser.add_argument("--engine-fixture", type=Path, help="Local output for the Kotlin differential test")
+    parser.add_argument("--preset-archive", type=Path, help="Optional pinned DOS archive of the 3-4-3 preset")
     args = parser.parse_args()
     try:
-        verify(args.reference, args.evidence, args.engine_fixture)
+        verify(args.reference, args.evidence, args.engine_fixture, args.preset_archive)
     except (OSError, ValueError, oracle.manifest.ManifestError) as error:
         parser.exit(1, f"Tactic reference verification failed: {error}\n")
 
