@@ -41,9 +41,13 @@ sealed interface CareerTurn {
         val progress: SeasonProgress get() = turn.progress
         val finance: ClubFinance? get() = state.market?.accounts?.get(manager.clubId)
         val weeklyCash: WeeklyCash? get() = state.statements[manager.clubId]
+        val purchaseListings: List<MarketListing>
+            get() = state.market?.listings.orEmpty().filterNot { it.sellingClub == manager.clubId }
+        val saleListing: MarketListing? get() = state.market?.listing(manager.clubId)
         val standingsAvailable: Boolean get() = progress.completedMatchdays > 0
         val canPassToOpponent: Boolean
             get() = fixture.awayId == manager.clubId && fixture.homeId in state.managedClubs
+        fun results(): CareerResults = CareerResults(progress, manager.clubId, fixture.matchday)
         fun news(category: NewsCategory): List<CareerNews> = state.news.view(category)
     }
 
@@ -86,7 +90,8 @@ sealed interface CareerSwap {
 sealed interface CareerTransfer {
     class Accepted internal constructor(val hub: CareerTurn.Hub, val record: TransferRecord) : CareerTransfer
     class Rejected internal constructor(val issue: TransferIssue) : CareerTransfer
-    data object Declined : CareerTransfer
+    class Offered internal constructor(val hub: CareerTurn.Hub, val proposal: TransferRecord) : CareerTransfer
+    class Declined internal constructor(val hub: CareerTurn.Hub) : CareerTransfer
 }
 
 class ManagerCareer(
@@ -186,15 +191,25 @@ class ManagerCareer(
         return rebuild(hub, hub.state, hub.financeDecisions.adjustBonus(bonus, direction, finance.operatingBase))
     }
 
-    fun purchase(hub: CareerTurn.Hub, listing: MarketListing, offer: Long): CareerTransfer {
-        val market = market(hub)
-        return transfer(hub, market.purchase(hub.squads, hub.fixture.matchday, hub.manager.clubId, listing, offer))
+    fun toggleSaleListing(hub: CareerTurn.Hub, playerId: Int): CareerTurn.Hub {
+        val updated = market(hub).toggleListing(hub.squads, hub.fixture.matchday, hub.manager.clubId, playerId)
+        return rebuild(hub, hub.state.copy(market = updated))
     }
 
-    fun resolveSale(hub: CareerTurn.Hub, playerId: Int, buyingClub: Int, offer: Long, accepted: Boolean): CareerTransfer {
+    fun adjustAskingPrice(hub: CareerTurn.Hub, direction: Adjustment): CareerTurn.Hub {
+        val updated = market(hub).adjustAskingPrice(hub.squads, hub.manager.clubId, direction)
+        return rebuild(hub, hub.state.copy(market = updated))
+    }
+
+    fun purchase(hub: CareerTurn.Hub, sellingClub: Int, offer: Long): CareerTransfer {
         val market = market(hub)
-        return transfer(hub, market.resolveSale(hub.squads, hub.fixture.matchday, hub.manager.clubId,
-            playerId, buyingClub, offer, accepted))
+        return transfer(hub, market.purchase(hub.squads, hub.fixture.matchday, hub.manager.clubId, sellingClub, offer))
+    }
+
+    fun resolveSale(hub: CareerTurn.Hub, accepted: Boolean): CareerTransfer {
+        val market = market(hub)
+        return transfer(hub, market.resolveSale(hub.squads, hub.fixture.matchday, hub.manager.clubId, accepted),
+            MarketNewsAction.BID_ACCEPTED)
     }
 
     fun play(hub: CareerTurn.Hub, venue: VenuePrices? = null, openingRankIndex: Int? = null): CareerPlay {
@@ -212,6 +227,12 @@ class ManagerCareer(
     fun continueAfter(report: CareerPlay.Report): CareerTurn {
         require(report.owner === this)
         return advance(report.state, turns(report.state).continueAfter(report.report))
+    }
+
+    fun playPlayoff(finished: CareerTurn.Finished): SeasonFinale.Champion {
+        require(finished.owner === this)
+        val playoff = finished.finale() as? SeasonFinale.Playoff ?: error("No title playoff is required")
+        return playoff.play(prepare(finished.state, playoff.fixture), matchRules)
     }
 
     fun startNextSeason(finished: CareerTurn.Finished, champion: SeasonFinale.Champion): CareerTurn {
@@ -322,21 +343,33 @@ class ManagerCareer(
         return requireNotNull(hub.state.market) { "Career has no verified finance or market inputs" }
     }
 
-    private fun transfer(hub: CareerTurn.Hub, result: TransferResult): CareerTransfer = when (result) {
+    private fun transfer(
+        hub: CareerTurn.Hub,
+        result: TransferResult,
+        action: MarketNewsAction = MarketNewsAction.PURCHASED,
+    ): CareerTransfer = when (result) {
         is TransferResult.Accepted -> CareerTransfer.Accepted(
             rebuild(hub, hub.state.copy(squads = result.squads, market = result.market,
-                news = hub.state.news.transfer(result.transfer))),
+                news = hub.state.news.transfer(result.transfer, action))),
             result.transfer,
         )
         is TransferResult.Rejected -> CareerTransfer.Rejected(result.issue)
-        TransferResult.Declined -> CareerTransfer.Declined
+        is TransferResult.Offered -> CareerTransfer.Offered(
+            rebuild(hub, hub.state.copy(market = result.market,
+                news = hub.state.news.transfer(result.proposal, MarketNewsAction.BID_PLACED))),
+            result.proposal,
+        )
+        is TransferResult.Declined -> CareerTransfer.Declined(rebuild(hub, hub.state.copy(market = result.market)))
     }
 
     private fun validate(state: CareerState) {
         require(state.squads.clubIds == season.clubNames.keys) { "Squads do not match the league" }
         require(state.participants.isNotEmpty() && state.managedClubs.size == state.participants.size)
         require(season.clubNames.keys.containsAll(state.managedClubs))
-        state.market?.let { require(it.accounts.keys == season.clubNames.keys && it.managedClubs == state.managedClubs) }
+        state.market?.let { market ->
+            require(market.accounts.keys == season.clubNames.keys && market.managedClubs == state.managedClubs)
+            require(market.listings.all { listing -> state.squads.roster(listing.sellingClub).any { it.id == listing.playerId } })
+        }
     }
 
     private fun turns(state: CareerState) = RegularSeasonTurns(state.managedClubs, matchRules)

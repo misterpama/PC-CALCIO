@@ -36,9 +36,18 @@ class CareerReferenceTest {
     @Test
     fun `a fresh one-manager career can play all 34 rounds with generated CPU lineups`() {
         val evidence = loadEvidence()
-        val opening = CareerOpening.original(evidence.season, "fresh-replay",
-            evidence.squads("opening-away"), evidence.openingClubs())
+        val opening = CareerOpeningLoader.load(File(System.getProperty("pcCalcio.openingData")).readText())
         val career = opening.career
+        assertEquals(evidence.season.fixtures, career.season.fixtures)
+        val untouched = opening.setup().enterName("Bari manager").selectClub(15)
+            .enterName("Lazio manager").selectClub(3).continueCareer(1234u) as CareerTurn.Hub
+        val reference = evidence.squads("opening-away")
+        for (club in reference.clubIds) {
+            assertEquals(reference.roster(club).map { it.copy(name = null) },
+                untouched.squads.roster(club).map { it.copy(name = null) })
+            assertEquals(evidence.account("opening-away", club), untouched.state.market?.accounts?.get(club))
+        }
+        assertEquals(emptyList<Score>(), untouched.progress.playedScores)
         val archive = CareerArchive(folder.newFolder().toPath(), career)
         var turn = opening.setup().enterName("REF").selectClub(1).continueCareer(1234u)
         var played = 0
@@ -62,6 +71,68 @@ class CareerReferenceTest {
         assertEquals(34, played)
         assertEquals(306, finished.progress.playedScores.size)
         assertEquals(18, finished.progress.standings().size)
+    }
+
+    @Test
+    fun `Vendere lists a single player at his valuation, replaces the listing and persists price edits`() {
+        val evidence = loadEvidence()
+        val opening = CareerOpening.original(evidence.season, "sale-reference",
+            evidence.squads("opening-away"), evidence.openingClubs(), evidence.listings("opening-away"))
+        val career = opening.career
+        val archive = CareerArchive(folder.newFolder().toPath(), career)
+        val hub = opening.setup().enterName("REF").selectClub(1).continueCareer(1234u) as CareerTurn.Hub
+        val listed = career.toggleSaleListing(hub, 0)
+        assertEquals(MarketListing(1, 0, 2_588_000_000, 1), listed.saleListing)
+        assertEquals(hub.purchaseListings, listed.purchaseListings)
+        val priced = career.adjustAskingPrice(listed, Adjustment.INCREASE)
+        assertEquals(2_642_000_000, priced.saleListing?.askingPrice)
+        archive.save(0, priced)
+        val restored = (archive.load(0) as CareerArchiveLoad.Loaded).hub
+        assertEquals(priced.saleListing, restored.saleListing)
+        val replaced = career.toggleSaleListing(restored, 12)
+        assertEquals(MarketListing(1, 12, 2_941_000_000, 1), replaced.saleListing)
+        assertEquals(null, career.toggleSaleListing(replaced, 12).saleListing)
+    }
+
+    @Test
+    fun `a bid below the asking price persists until the seller accepts or refuses it`() {
+        val evidence = loadEvidence()
+        val squads = evidence.squads("opening-away")
+        val clubs = evidence.openingClubs()
+        val career = CareerOpening.original(evidence.season, "bid-reference", squads, clubs).career
+        val seller = 15
+        val buyer = 3
+        val price = requireNotNull(squads.roster(seller)[0].transferValue)
+        val market = PlayerMarket(clubs.mapValues { it.value.finance }, setOf(seller, buyer),
+            listings = listOf(MarketListing(seller, 0, price, 1)))
+        val participants = listOf(seller, buyer).map { club ->
+            CareerParticipant(CareerManager("Manager $club", club), clubs.getValue(club).tactic)
+        }
+        val away = career.start(participants, 100u, squads, market) as CareerTurn.Hub
+        val offer = price - 54_000_000L
+        val offered = career.purchase(away, seller, offer) as CareerTransfer.Offered
+        assertEquals(away.squads.roster(seller), offered.hub.squads.roster(seller))
+        assertEquals(away.finance, offered.hub.finance)
+        assertEquals(MarketNewsAction.BID_PLACED, offered.hub.news(NewsCategory.MARKET).single().marketAction)
+
+        val archive = CareerArchive(folder.newFolder().toPath(), career)
+        archive.save(0, offered.hub)
+        val restored = (archive.load(0) as CareerArchiveLoad.Loaded).hub
+        val home = (career.play(restored) as CareerPlay.Handoff).hub
+        assertEquals(MarketOffer(buyer, offer), home.saleListing?.bestOffer)
+        val declined = (career.resolveSale(home, accepted = false) as CareerTransfer.Declined).hub
+        assertEquals(home.saleListing?.copy(bestOffer = null), declined.saleListing)
+        assertEquals(home.finance, declined.finance)
+        assertEquals(home.squads.roster(seller), declined.squads.roster(seller))
+
+        val sold = (career.resolveSale(home, accepted = true) as CareerTransfer.Accepted).hub
+        assertEquals(null, sold.saleListing)
+        assertEquals(requireNotNull(home.finance).cash + offer, requireNotNull(sold.finance).cash, 0.001)
+        assertEquals(requireNotNull(away.finance).cash - offer, sold.state.market!!.accounts.getValue(buyer).cash, 0.001)
+        assertEquals(away.squads.roster(seller).size - 1, sold.squads.roster(seller).size)
+        assertEquals(away.squads.roster(buyer).size + 1, sold.squads.roster(buyer).size)
+        assertEquals(listOf(MarketNewsAction.BID_PLACED, MarketNewsAction.BID_ACCEPTED),
+            sold.news(NewsCategory.MARKET).map(CareerNews::marketAction))
     }
 
     @Test
@@ -209,7 +280,8 @@ class CareerReferenceTest {
             emptyMap()
         }, rules)
         val start = career.restore(CareerState(participants, evidence.squads("first-manager"),
-            PlayerMarket(initialAccounts, clubs)), 20u, evidence.scores("first-manager"))
+            PlayerMarket(initialAccounts, clubs, listings = evidence.listings("first-manager"))),
+            20u, evidence.scores("first-manager"))
         assertEquals(juve.manager, start.manager)
         assertEquals(LeagueFixture(1, 16, 1), start.fixture)
         val firstReport = career.play(start) as CareerPlay.Report
@@ -230,9 +302,11 @@ class CareerReferenceTest {
         assertEquals(expectedCredit, credit.finance)
 
         val price = evidence.account("purchase", 12).purchased
-        val listing = MarketListing(3, 6, price)
-        val accepted = career.purchase(credit, listing, price) as CareerTransfer.Accepted
+        assertEquals(evidence.listings("credit"), credit.purchaseListings)
+        assertEquals(TransferIssue.NOT_LISTED, (career.purchase(credit, 0, price) as CareerTransfer.Rejected).issue)
+        val accepted = career.purchase(credit, 3, price) as CareerTransfer.Accepted
         val purchased = accepted.hub
+        assertEquals(evidence.listings("purchase"), purchased.purchaseListings)
         assertEquals(evidence.account("purchase", 12), purchased.finance)
         assertEquals(evidence.account("purchase", 3), purchased.state.market?.accounts?.get(3))
         val expectedSquads = evidence.squads("purchase")
@@ -241,7 +315,8 @@ class CareerReferenceTest {
                 purchased.squads.roster(club).map(SeasonPlayer::numericIdentity))
         }
         val buyerNews = purchased.news(NewsCategory.MARKET).single()
-        assertEquals(CareerNews(NewsCategory.MARKET, 1, 12, "Player 3-6", 3, price), buyerNews)
+        assertEquals(CareerNews(NewsCategory.MARKET, 1, 12, "Player 3-6", 3, price,
+            marketAction = MarketNewsAction.PURCHASED), buyerNews)
 
         val pathToSlots = folder.newFolder().toPath()
         val archive = CareerArchive(pathToSlots, career)
@@ -258,8 +333,9 @@ class CareerReferenceTest {
         assertEquals(MatchFinanceDecisions(), loaded.financeDecisions)
         assertEquals(purchased.squads.roster(12), loaded.squads.roster(12))
         assertEquals(listOf(buyerNews), loaded.news(NewsCategory.MARKET))
-        val refused = career.purchase(loaded, MarketListing(3, 5, price), price) as CareerTransfer.Rejected
-        assertEquals(TransferIssue.ALREADY_PURCHASED, refused.issue)
+        assertEquals(purchased.purchaseListings, loaded.purchaseListings)
+        val refused = career.purchase(loaded, 3, price) as CareerTransfer.Rejected
+        assertEquals(TransferIssue.ALREADY_NEGOTIATED, refused.issue)
 
         val interReport = career.play(offerBonuses(loaded)) as CareerPlay.Report
         assertEquals(recorded[8], interReport.outcome.score)
@@ -302,6 +378,12 @@ class CareerReferenceTest {
         fun scores(label: String) = rows.filter { it[0] == "score" && it[1] == label }
             .map { (_, _, home, away) -> Score(home.toInt(), away.toInt()) }
 
+        fun listings(label: String) = rows.filter { it[0] == "listing" && it[1] == label }
+            .map { row ->
+                val offer = row[6].toInt().takeUnless { it == 255 }?.let { MarketOffer(it, row[7].toLong()) }
+                MarketListing(row[2].toInt(), row[3].toInt(), row[4].toLong(), row[5].toInt(), offer)
+            }
+
         private fun finance(label: String, club: Int) = rows.single {
             it[0] == "account" && it[1] == label && it[2].toInt() == club
         }.drop(3)
@@ -320,7 +402,7 @@ class CareerReferenceTest {
         fun squads(label: String): SeasonSquads = SeasonSquads(rows.filter { it[0] == "player" && it[1] == label }
             .groupBy { it[2].toInt() }.mapValues { (club, players) ->
                 players.map { row ->
-                    val (id, origin, base, position, keeper) = row.drop(3).map(String::toInt)
+                    val (id, origin, base, position, keeper) = row.subList(3, 8).map(String::toInt)
                     val status = row[12].toInt()
                     val absence = if (status == 0) null else
                         PlayerAbsence(AbsenceCause.entries[status - 1], row[13].toInt(), row[14].toInt())
@@ -328,7 +410,8 @@ class CareerReferenceTest {
                         goalkeeper = keeper == 1, foreign = row[8] == "1", name = "Player $club-$id",
                         originClubId = origin, basePosition = base,
                         coaching = PlayerCoaching(PlayerRole.entries[row[10].toInt()], row[11].toInt()),
-                        skills = PlayerSkills(row[16].toInt(), row[17].toInt(), row[18].toInt(), row[19].toInt()))
+                        skills = PlayerSkills(row[16].toInt(), row[17].toInt(), row[18].toInt(), row[19].toInt()),
+                        transferValue = row[20].toLong())
                 }
             })
 

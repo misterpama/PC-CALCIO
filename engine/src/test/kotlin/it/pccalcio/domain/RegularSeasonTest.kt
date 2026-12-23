@@ -78,6 +78,16 @@ class RegularSeasonTest {
         assertEquals(List<Score?>(9) { null }, next.progress.results(2).map { it.score })
         assertEquals(referenceStandings(rows), next.progress.standings())
         assertNull(next.progress.results(3).first().score)
+
+        val results = CareerResults(next.progress, 1, next.fixture.matchday)
+        assertEquals(2, results.matchday)
+        assertEquals(next.fixture, results.rows().single { it.managed }.fixture)
+        val previous = results.move(Adjustment.DECREASE)
+        assertEquals(false, previous.canGoBack)
+        assertEquals(1, previous.move(Adjustment.DECREASE).matchday)
+        assertEquals(listOf(15, 16, 14, 0, 5, 4, 6, 2, 7), previous.rows().map { it.fixture.homeId })
+        assertEquals(CareerResultRow(LeagueFixture(1, 16, 1), Score(3, 3), true), previous.rows().single { it.managed })
+        assertEquals(3, results.move(Adjustment.INCREASE).matchday)
     }
 
     @Test

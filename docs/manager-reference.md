@@ -92,7 +92,9 @@ The playoff uses a mini-table containing only matches among the clubs tied
 on points. It takes the highest two on head-to-head points, goal difference,
 goals for, and club name, in that order. A constructed three-leader case runs
 through the recovered DOS selection routine and compares the same fixture in
-Kotlin. The 5–4 penalty outcome on a drawn playoff is also tested. These are
+Kotlin. Career continuation prepares the CPU finalist and uses the same
+match rules as the regular season. The 5–4 penalty outcome on a drawn
+playoff is also tested. These are
 not original-playoff screen replays. The headless season uses recorded player positions
 instead of a CPU lineup selection policy. It does not exercise market or cash
 changes, multiple-manager handoffs, or Android navigation.
@@ -106,6 +108,8 @@ rosters, positions, player statuses, manager profiles and each active tactic.
 Version 2 added market, finance statements, and news. Version 3 added each
 manager's training focus; versions 4 and 5 retain the archive listing's
 saving manager and CPU selection inputs. Version 6 retains player skills.
+Version 7 retains valuations, league listings, their best pending bids,
+and market event types.
 Older versions can still be read
 by engines with the inputs they need. An occupied slot
 requires explicit overwrite, saves replace the file atomically, and loading a
@@ -142,9 +146,14 @@ python tools\verify_manager_career.py --evidence $evidence --engine-fixture "$ev
 .\gradlew.bat :engine:test "-PcareerReferenceFixture=$evidence\engine-career.tsv"
 ```
 
-The verifier exports numeric projections only. This transfer trace does
-not establish other negotiations, when TV rights are posted, or the
-complete original news lifecycle.
+The verifier exports numeric projections only. It also checks the 20 stock
+market slots and exports the active listings and roster valuations. Lazio's
+listing is removed after the recorded Inter purchase. League listings are
+limited to one per selling club; listing a different player replaces the
+entry and listing the same player removes it. In a separate engine scenario,
+a below-ask bid survives a save and reload and can be refused or accepted.
+CPU listing and bid generation, World XI, the complete news lifecycle,
+and the timing of TV rights are not yet reproduced.
 
 ## Fresh setup, opponents, and a shared fixture
 
@@ -177,6 +186,18 @@ attributes across save and load. A separate
 fresh 34-round JVM run exercises generated CPU lineups and a midpoint
 archive reload; it is not the fixed-lineup differential and does not
 assert original outcomes with the fresh run's seed.
+
+The fresh run loads the existing league data through `CareerOpeningLoader`.
+The loader uses the 306 regular-season pairings but never imports scores or
+active career status from that file. It restores base positions and opening
+finances. The resulting fixtures, rosters (excluding display names), and
+account balances are compared to the fresh DOS baseline before the run.
+This bootstrap does not generate the original opening market.
+
+The headless **Risultati** projection browses matchdays, orders rows by
+home club and highlights the active manager's match. Only published rounds
+show scores. The current and previous matchday views are compared; the
+original forward-arrow behavior at the newest page is not yet verified.
 
 ## Original Tattiche edit and reload
 

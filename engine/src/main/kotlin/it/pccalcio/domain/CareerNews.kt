@@ -2,6 +2,8 @@ package it.pccalcio.domain
 
 enum class NewsCategory { MARKET, SUSPENSIONS, INJURIES }
 
+enum class MarketNewsAction { PURCHASED, BID_PLACED, BID_ACCEPTED }
+
 data class CareerNews(
     val category: NewsCategory,
     val matchday: Int,
@@ -11,6 +13,7 @@ data class CareerNews(
     val amount: Long? = null,
     val absence: AbsenceCause? = null,
     val duration: Int? = null,
+    val marketAction: MarketNewsAction? = null,
 )
 
 internal class NewsFeed(records: List<CareerNews> = emptyList()) {
@@ -22,9 +25,12 @@ internal class NewsFeed(records: List<CareerNews> = emptyList()) {
 
     fun view(category: NewsCategory): List<CareerNews> = records.filter { it.category == category }
 
-    fun transfer(record: TransferRecord): NewsFeed {
-        val item = CareerNews(NewsCategory.MARKET, record.matchday, record.buyingClub, record.player.name,
-            record.sellingClub, record.price)
+    fun transfer(record: TransferRecord, action: MarketNewsAction): NewsFeed {
+        val sellerFirst = action == MarketNewsAction.BID_ACCEPTED
+        val club = if (sellerFirst) record.sellingClub else record.buyingClub
+        val other = if (sellerFirst) record.buyingClub else record.sellingClub
+        val item = CareerNews(NewsCategory.MARKET, record.matchday, club, record.player.name,
+            other, record.price, marketAction = action)
         return append(record.matchday, listOf(item))
     }
 

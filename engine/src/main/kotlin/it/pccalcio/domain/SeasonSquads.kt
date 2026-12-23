@@ -29,10 +29,12 @@ data class SeasonPlayer(
     val basePosition: Int? = null,
     val coaching: PlayerCoaching? = null,
     val skills: PlayerSkills? = null,
+    val transferValue: Long? = null,
 ) {
     init {
         require(accumulatedYellows in 0..255)
         require(skills == null || skills.average == rating)
+        require(transferValue == null || transferValue > 0)
     }
 
     val energy: Int? get() = coaching?.selectionFactor

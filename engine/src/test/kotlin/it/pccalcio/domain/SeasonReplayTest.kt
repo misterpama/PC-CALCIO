@@ -101,19 +101,30 @@ class SeasonReplayTest {
             season.progress(scores), 42u,
         ) as RegularSeasonTurn.Complete
         assertEquals(listOf(0, 1), completed.progress.standings().take(2).map(LeagueStanding::clubId))
-        val playoff = completed.finale() as SeasonFinale.Playoff
         val squads = SeasonSquads(clubs.keys.associateWith { listOf(SeasonPlayer(0, 1, 50)) })
-        val result = playoff.play(squads, object : MatchRules {
+        val participant = CareerParticipant(CareerManager("REF", 0), Tactic("Reference", TacticMatrix(List(88) { 0 })))
+        val preparedClubs = mutableListOf<Int>()
+        val coach = ComputerFormation { _, fixture, club ->
+            assertEquals(LeagueFixture(35, 1, 0), fixture)
+            preparedClubs.add(club)
+            mapOf(0 to 11)
+        }
+        val career = ManagerCareer(season, "playoff-reference", coach, object : MatchRules {
             override val version = "drawn-playoff"
             override fun simulate(match: MatchInput, seed: UInt): MatchOutcome {
                 assertEquals(1, match.home.teamId)
                 assertEquals(0, match.away.teamId)
                 assertEquals(34, match.roundIndex)
                 assertEquals(42u, seed)
+                assertEquals(11, match.home.players.single().position)
+                assertEquals(1, match.away.players.single().position)
                 return MatchOutcome(Score(1, 1), emptyList(), emptyList(), emptyList(), 43u)
             }
         })
+        val finished = CareerTurn.Finished(CareerState(listOf(participant), squads, null), completed, career)
+        val result = career.playPlayoff(finished)
 
+        assertEquals(listOf(1), preparedClubs)
         assertEquals(1, result.clubId)
         assertEquals(Score(5, 4), requireNotNull(result.playoff).penalties)
         assertEquals(Score(1, 1), result.playoff.outcome.score)

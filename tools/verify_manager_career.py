@@ -35,6 +35,16 @@ def project(payload, team_offset):
         return offset + 1 + payload[offset]
 
     schedule = list(struct.iter_unpack("4B", payload[SCHEDULE_OFFSET:SCHEDULE_OFFSET + LEAGUE_FIXTURES * 4]))
+    market_offset = SCHEDULE_OFFSET + 35 * FIXTURES_PER_DAY * 4
+    listings = []
+    for _ in range(20):
+        club, player, day, price, buyer, offer = struct.unpack_from("<HHHdHd", payload, market_offset + 48)
+        market_offset += 72
+        if club != 255:
+            listings.append((club, player, int(price), day + 1, buyer, int(offer) if buyer != 255 else 0))
+            market_offset = skip_text(skip_text(market_offset))
+    if market_offset != team_offset:
+        raise ValueError("Market records do not end at the first club")
     clubs = []
     for club in range(18):
         if word(team_offset) != 1:
@@ -51,13 +61,16 @@ def project(payload, team_offset):
             role, nationality, origin, base_position, position, status, start, duration, yellows = payload[player:player + 9]
             skills = payload[player + 23:player + 27]
             rating = sum(skills) // 4
+            value = struct.unpack_from("<d", payload, player + 15)[0]
+            if value != int(value) or value <= 0:
+                raise ValueError(f"Unexpected original valuation for club {club}")
             players.append((origin, base_position, position, int(role == 0), int(bool(nationality & 0x0F)), rating,
-                            role, payload[player + 31], status, start, duration, yellows, *skills))
+                            role, payload[player + 31], status, start, duration, yellows, *skills, int(value)))
             team_offset = player + 32
         lineup = struct.unpack_from("<88H", payload, fixed)
         training = struct.unpack_from("<3H", payload, fixed + 202)
         clubs.append((account, players, lineup, training))
-    return schedule, clubs
+    return schedule, clubs, listings
 
 
 def export(evidence, output):
@@ -75,7 +88,7 @@ def export(evidence, output):
         schedule = snapshots["first-manager"][0]
         for index, (home, away, _, _) in enumerate(schedule):
             row("fixture", index // FIXTURES_PER_DAY + 1, home, away)
-        for label, (matches, clubs) in snapshots.items():
+        for label, (matches, clubs, listings) in snapshots.items():
             if [(h, a) for h, a, _, _ in matches] != [(h, a) for h, a, _, _ in schedule]:
                 raise ValueError(f"Schedule changed in {label}")
             played = [index for index, (_, _, home, away) in enumerate(matches) if home != 255 and away != 255]
@@ -83,6 +96,8 @@ def export(evidence, output):
                 raise ValueError(f"Nonconsecutive played results in {label}")
             for index in played:
                 row("score", label, *matches[index][2:])
+            for listing in listings:
+                row("listing", label, *listing)
             for club, (account, players, lineup, training) in enumerate(clubs):
                 row("account", label, club, *account)
                 if label == "opening-away":

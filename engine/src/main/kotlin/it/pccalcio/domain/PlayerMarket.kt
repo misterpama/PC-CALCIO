@@ -1,8 +1,21 @@
 package it.pccalcio.domain
 
-data class MarketListing(val sellingClub: Int, val playerId: Int, val askingPrice: Long) {
+data class MarketOffer(val buyer: Int, val price: Long) {
     init {
-        require(askingPrice > 0)
+        require(price > 0)
+    }
+}
+
+data class MarketListing(
+    val sellingClub: Int,
+    val playerId: Int,
+    val askingPrice: Long,
+    val listedOn: Int,
+    val bestOffer: MarketOffer? = null,
+) {
+    init {
+        require(playerId >= 0 && askingPrice > 0 && listedOn in 1..34)
+        require(bestOffer?.buyer != sellingClub)
     }
 }
 
@@ -14,32 +27,73 @@ data class TransferRecord(
     val price: Long,
 )
 
-enum class TransferIssue { SAME_CLUB, NO_PLAYER, BELOW_ASKING_PRICE, INSUFFICIENT_FUNDS, SQUAD_LIMIT, ALREADY_PURCHASED }
+enum class TransferIssue {
+    SAME_CLUB, NO_PLAYER, NOT_LISTED, NO_OFFER, INSUFFICIENT_FUNDS, SQUAD_LIMIT, ALREADY_NEGOTIATED,
+}
 
 sealed interface TransferResult {
     data class Accepted(val market: PlayerMarket, val squads: SeasonSquads, val transfer: TransferRecord) : TransferResult
     data class Rejected(val issue: TransferIssue) : TransferResult
-    data object Declined : TransferResult
+    data class Offered(val market: PlayerMarket, val proposal: TransferRecord) : TransferResult
+    data class Declined(val market: PlayerMarket) : TransferResult
 }
 
 class PlayerMarket(
     accounts: Map<Int, ClubFinance>,
     managedClubs: Set<Int>,
-    purchasedOn: Map<Int, Int> = emptyMap(),
+    negotiatedOn: Map<Int, Int> = emptyMap(),
+    listings: List<MarketListing> = emptyList(),
 ) {
     val accounts: Map<Int, ClubFinance> = accounts.toMap()
     internal val managedClubs = managedClubs.toSet()
-    internal val purchasedOn = purchasedOn.toMap()
+    internal val negotiatedOn = negotiatedOn.toMap()
+    val listings = listings.toList()
 
     init {
         require(this.accounts.keys.containsAll(this.managedClubs))
-        require(this.purchasedOn.keys.all { it in this.managedClubs })
-        require(this.purchasedOn.values.all { it in 1..34 })
+        require(this.negotiatedOn.keys.all { it in this.managedClubs })
+        require(this.negotiatedOn.values.all { it in 1..34 })
+        require(this.listings.size <= MAX_LISTINGS)
+        require(this.listings.map(MarketListing::sellingClub).toSet().size == this.listings.size)
+        require(this.listings.all { it.sellingClub in this.accounts && (it.bestOffer?.buyer?.let(this.accounts::containsKey) ?: true) })
     }
 
     internal fun withAccounts(changes: Map<Int, ClubFinance>): PlayerMarket {
         require(accounts.keys.containsAll(changes.keys))
-        return PlayerMarket(accounts + changes, managedClubs, purchasedOn)
+        return PlayerMarket(accounts + changes, managedClubs, negotiatedOn, listings)
+    }
+
+    internal fun listing(club: Int): MarketListing? = listings.firstOrNull { it.sellingClub == club }
+
+    internal fun toggleListing(squads: SeasonSquads, matchday: Int, club: Int, playerId: Int): PlayerMarket {
+        require(club in managedClubs)
+        if (listing(club)?.playerId == playerId) return withListing(club, null)
+        val player = squads.roster(club).single { it.id == playerId }
+        val value = requireNotNull(player.transferValue) { "Missing transfer valuation" }
+        return withListing(club, MarketListing(club, playerId, value, matchday))
+    }
+
+    internal fun adjustAskingPrice(squads: SeasonSquads, club: Int, direction: Adjustment): PlayerMarket {
+        require(club in managedClubs)
+        val listing = listing(club) ?: return this
+        val value = requireNotNull(squads.roster(club).single { it.id == listing.playerId }.transferValue)
+        val price = listing.askingPrice
+        val updated = when (direction) {
+            Adjustment.DECREASE -> if (price > PRICE_STEP) price - PRICE_STEP else price
+            Adjustment.INCREASE -> if (price < value * 3) price + PRICE_STEP else price
+        }
+        return withListing(club, listing.copy(askingPrice = updated))
+    }
+
+    private fun withListing(club: Int, listing: MarketListing?, counters: Map<Int, Int> = negotiatedOn): PlayerMarket {
+        val index = listings.indexOfFirst { it.sellingClub == club }
+        val updated = listings.toMutableList()
+        when {
+            index < 0 && listing != null -> updated.add(listing)
+            index >= 0 && listing != null -> updated[index] = listing
+            index >= 0 -> updated.removeAt(index)
+        }
+        return PlayerMarket(accounts, managedClubs, counters, updated)
     }
 
     internal fun nextSeason(standings: List<LeagueStanding>): PlayerMarket = PlayerMarket(
@@ -53,32 +107,37 @@ class PlayerMarket(
         squads: SeasonSquads,
         matchday: Int,
         buyingClub: Int,
-        listing: MarketListing,
+        sellingClub: Int,
         offer: Long,
     ): TransferResult {
-        require(buyingClub in managedClubs && matchday in 1..34)
-        val issue = when {
-            purchasedOn[buyingClub] == matchday -> TransferIssue.ALREADY_PURCHASED
-            squads.roster(buyingClub).size >= 37 -> TransferIssue.SQUAD_LIMIT
-            offer < listing.askingPrice -> TransferIssue.BELOW_ASKING_PRICE
-            else -> null
+        require(buyingClub in managedClubs && matchday in 1..34 && offer > 0)
+        if (negotiatedOn[buyingClub] == matchday) return TransferResult.Rejected(TransferIssue.ALREADY_NEGOTIATED)
+        if (buyingClub == sellingClub) return TransferResult.Rejected(TransferIssue.SAME_CLUB)
+        val listing = listing(sellingClub) ?: return TransferResult.Rejected(TransferIssue.NOT_LISTED)
+        if (squads.roster(buyingClub).size >= 37) return TransferResult.Rejected(TransferIssue.SQUAD_LIMIT)
+        if (accounts.getValue(buyingClub).cash < offer) return TransferResult.Rejected(TransferIssue.INSUFFICIENT_FUNDS)
+        val counters = negotiatedOn + (buyingClub to matchday)
+        if (offer >= listing.askingPrice) {
+            return execute(squads, matchday, sellingClub, listing.playerId, buyingClub, offer, counters)
         }
-        if (issue != null) return TransferResult.Rejected(issue)
-        return execute(squads, matchday, listing.sellingClub, listing.playerId, buyingClub, offer, trackPurchase = true)
+        val player = squads.roster(sellingClub).single { it.id == listing.playerId }
+        val bid = MarketOffer(buyingClub, offer)
+        val updated = if (offer > (listing.bestOffer?.price ?: 0)) listing.copy(bestOffer = bid) else listing
+        val proposal = TransferRecord(matchday, sellingClub, buyingClub, player, offer)
+        return TransferResult.Offered(withListing(sellingClub, updated, counters), proposal)
     }
 
     fun resolveSale(
         squads: SeasonSquads,
         matchday: Int,
         sellingClub: Int,
-        playerId: Int,
-        buyingClub: Int,
-        offer: Long,
         accepted: Boolean,
     ): TransferResult {
-        require(sellingClub in managedClubs && matchday in 1..34 && offer > 0)
-        return if (!accepted) TransferResult.Declined
-        else execute(squads, matchday, sellingClub, playerId, buyingClub, offer, trackPurchase = false)
+        require(sellingClub in managedClubs && matchday in 1..34)
+        val listing = listing(sellingClub) ?: return TransferResult.Rejected(TransferIssue.NOT_LISTED)
+        val offer = listing.bestOffer ?: return TransferResult.Rejected(TransferIssue.NO_OFFER)
+        return if (!accepted) TransferResult.Declined(withListing(sellingClub, listing.copy(bestOffer = null)))
+        else execute(squads, matchday, sellingClub, listing.playerId, offer.buyer, offer.price, negotiatedOn)
     }
 
     private fun execute(
@@ -88,13 +147,12 @@ class PlayerMarket(
         playerId: Int,
         buyer: Int,
         price: Long,
-        trackPurchase: Boolean,
+        counters: Map<Int, Int>,
     ): TransferResult {
         if (buyer == seller) return TransferResult.Rejected(TransferIssue.SAME_CLUB)
         val player = squads.roster(seller).firstOrNull { it.id == playerId }
             ?: return TransferResult.Rejected(TransferIssue.NO_PLAYER)
         if (squads.roster(buyer).size >= 38) return TransferResult.Rejected(TransferIssue.SQUAD_LIMIT)
-        if (accounts.getValue(buyer).cash < price) return TransferResult.Rejected(TransferIssue.INSUFFICIENT_FUNDS)
         val updated = accounts.toMutableMap()
         if (buyer in managedClubs) {
             val account = accounts.getValue(buyer)
@@ -104,11 +162,26 @@ class PlayerMarket(
             val account = accounts.getValue(seller)
             updated[seller] = account.copy(cash = account.cash + price, sold = account.sold + price)
         }
-        val counters = if (trackPurchase) purchasedOn + (buyer to matchday) else purchasedOn
+        val remaining = listings.mapNotNull { listing ->
+            when {
+                listing.sellingClub != seller -> listing
+                listing.playerId == playerId -> null
+                else -> {
+                    // The selling roster is compacted after a transfer.
+                    val remainingId = squads.roster(seller).filterNot { it.id == playerId }.indexOfFirst { it.id == listing.playerId }
+                    listing.copy(playerId = remainingId)
+                }
+            }
+        }
         return TransferResult.Accepted(
-            PlayerMarket(updated, managedClubs, counters),
+            PlayerMarket(updated, managedClubs, counters, remaining),
             squads.transfer(seller, playerId, buyer),
             TransferRecord(matchday, seller, buyer, player, price),
         )
+    }
+
+    companion object {
+        internal const val MAX_LISTINGS = 20
+        private const val PRICE_STEP = 54_000_000L
     }
 }

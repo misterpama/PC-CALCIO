@@ -13,7 +13,7 @@ sealed interface SeasonFinale {
 
     class Playoff internal constructor(val fixture: LeagueFixture, private val completed: RegularSeasonTurn.Complete) :
         SeasonFinale {
-        fun play(squads: SeasonSquads, matchRules: MatchRules = OriginalMatchRules): Champion {
+        internal fun play(squads: SeasonSquads, matchRules: MatchRules): Champion {
             val outcome = matchRules.simulate(squads.matchInput(fixture), completed.seed)
             val penaltyScore = if (outcome.score.home == outcome.score.away) Score(5, 4) else null
             val champion = if (outcome.score.home >= outcome.score.away) fixture.homeId else fixture.awayId

@@ -134,12 +134,12 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         val rosters = career.season.clubNames.keys.sorted().associateWith {
             List(input.count(1..MAX_ROSTER)) { input.readPlayer(version) }
         }
-        val market = if (version == 1) null else input.readMarket(participants.map { it.manager.clubId }.toSet())
+        val market = if (version == 1) null else input.readMarket(participants.map { it.manager.clubId }.toSet(), version)
         val cash = if (version == 1) emptyMap() else
             List(input.count(0..participants.size)) { input.readInt() to input.readStatement() }.toMap()
         require(cash.keys.all { club -> participants.any { it.manager.clubId == club } })
         val news = if (version == 1) NewsFeed() else
-            NewsFeed(List(input.count(0..NewsFeed.MAX_RECORDS)) { input.readNews() })
+            NewsFeed(List(input.count(0..NewsFeed.MAX_RECORDS)) { input.readNews(version) })
         require(input.read() == -1) { "Unexpected career archive data" }
         val hub = career.restore(CareerState(participants, SeasonSquads(rosters), market, news, cash), seed, scores)
         val savedManager = if (savedClub == null) hub.manager else {
@@ -184,6 +184,7 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
             writeByte(it.agility)
             writeByte(it.quality)
         }
+        writeLong(player.transferValue ?: 0L)
     }
 
     private fun DataInputStream.readPlayer(version: Int): SeasonPlayer {
@@ -204,7 +205,8 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         val coaching = if (role < 0) null else PlayerCoaching(PlayerRole.entries[role], readUnsignedByte())
         val skills = if (version >= 6 && readBoolean())
             PlayerSkills(readUnsignedByte(), readUnsignedByte(), readUnsignedByte(), readUnsignedByte()) else null
-        return SeasonPlayer(id, position, rating, absence, cards, goalkeeper, foreign, name, origin, basePosition, coaching, skills)
+        val value = if (version >= 7) readLong().takeUnless { it == 0L } else null
+        return SeasonPlayer(id, position, rating, absence, cards, goalkeeper, foreign, name, origin, basePosition, coaching, skills, value)
     }
 
     private fun DataOutputStream.writeMarket(market: PlayerMarket?) {
@@ -212,11 +214,20 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         if (market == null) return
         career.season.clubNames.keys.sorted().forEach { club ->
             writeFinance(market.accounts.getValue(club))
-            writeByte(market.purchasedOn[club] ?: 0)
+            writeByte(market.negotiatedOn[club] ?: 0)
+        }
+        writeInt(market.listings.size)
+        market.listings.forEach { listing ->
+            writeInt(listing.sellingClub)
+            writeInt(listing.playerId)
+            writeLong(listing.askingPrice)
+            writeByte(listing.listedOn)
+            writeNullableInt(listing.bestOffer?.buyer)
+            listing.bestOffer?.let { writeLong(it.price) }
         }
     }
 
-    private fun DataInputStream.readMarket(clubs: Set<Int>): PlayerMarket? {
+    private fun DataInputStream.readMarket(clubs: Set<Int>, version: Int): PlayerMarket? {
         if (!readBoolean()) return null
         val counters = mutableMapOf<Int, Int>()
         val accounts = career.season.clubNames.keys.sorted().associateWith { club ->
@@ -225,7 +236,14 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
                 if (day > 0) counters[club] = day
             }
         }
-        return PlayerMarket(accounts, clubs, counters)
+        val listings = if (version < 7) emptyList() else List(count(0..PlayerMarket.MAX_LISTINGS)) {
+            val club = readInt()
+            val player = readInt()
+            val price = readLong()
+            val day = readUnsignedByte()
+            MarketListing(club, player, price, day, readNullableInt()?.let { MarketOffer(it, readLong()) })
+        }
+        return PlayerMarket(accounts, clubs, counters, listings)
     }
 
     private fun DataOutputStream.writeFinance(finance: ClubFinance) {
@@ -271,15 +289,19 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         writeLong(news.amount ?: -1)
         writeNullableInt(news.absence?.ordinal)
         writeNullableInt(news.duration)
+        writeNullableInt(news.marketAction?.ordinal)
     }
 
-    private fun DataInputStream.readNews(): CareerNews {
+    private fun DataInputStream.readNews(version: Int): CareerNews {
         val index = countByte(NewsCategory.entries.lastIndex)
         return CareerNews(NewsCategory.entries[index], readInt(), readInt(), readName(), readNullableInt(),
             readLong().takeUnless { it == -1L }, readNullableInt()?.let {
                 require(it in AbsenceCause.entries.indices)
                 AbsenceCause.entries[it]
-            }, readNullableInt())
+            }, readNullableInt(), if (version < 7) null else readNullableInt()?.let {
+                require(it in MarketNewsAction.entries.indices)
+                MarketNewsAction.entries[it]
+            })
     }
 
     private fun DataInputStream.countByte(max: Int): Int = readUnsignedByte().also { require(it <= max) }
@@ -302,7 +324,7 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
 
     private companion object {
         const val MAGIC = 0x50434341
-        const val FORMAT = 6
+        const val FORMAT = 7
         const val MAX_BYTES = 1_048_576
         const val MAX_ROSTER = 128
     }
