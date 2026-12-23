@@ -5,9 +5,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class SeasonReplayTest {
+    @get:Rule val folder = TemporaryFolder()
+
     @Test
     fun `original Manager replay matches all remaining fixtures and finishes the regular season`() {
         val fixture = System.getProperty("pcCalcio.seasonReferenceFixture")
@@ -18,54 +22,68 @@ class SeasonReplayTest {
         assertEquals(305, cases.size)
 
         val initial = referenceSeason(rows)
-        val turns = RegularSeasonTurns(1)
-        var turn = turns.resume(initial, cases.first().seed)
-        var squads = referenceSquads(rows, "initial-player")
+        val rules = ReplayRules(cases)
+        val career = ManagerCareer(initial.season, "manager-reference", ComputerFormation { _, _, _ -> emptyMap() }, rules)
+        val manager = CareerManager("REF", 1)
+        val tactic = Tactic("Reference", TacticMatrix(List(TacticMatrix.WORD_COUNT) { 0 }))
+        var turn: CareerTurn = career.restore(manager, cases.first().seed, initial.playedScores,
+            referenceSquads(rows, "initial-player"), tactic)
+        val directory = folder.newFolder().toPath()
         var managedFixtures = 0
-        for (reference in cases) {
-            val scheduled = turn as RegularSeasonTurn.Scheduled
-            val input = squads.matchInput(scheduled.fixture)
-            assertEquals(reference.seed, scheduled.seed)
-            assertEquals("Prepared starters and availability for ${scheduled.fixture}", reference.input, input)
-            assertTrue(scheduled.progress.results(scheduled.fixture.matchday).all { it.score == null })
-            when (scheduled) {
-                is RegularSeasonTurn.Managed -> {
-                    val report = turns.play(scheduled, input)
-                    reference.assertOutcome(report.match.outcome)
-                    squads = squads.afterMatch(report.match)
-                    turn = turns.continueAfter(report)
-                    managedFixtures++
+        while (turn is CareerTurn.Hub) {
+            val hub = turn
+            assertTrue(hub.progress.results(hub.fixture.matchday).all { it.score == null })
+            val callsBefore = rules.calls
+            val report = when (val play = career.play(hub)) {
+                is CareerPlay.Report -> play
+                is CareerPlay.ConfirmDefections -> {
+                    assertEquals(callsBefore, rules.calls)
+                    career.confirmDefections(play)
                 }
-                is RegularSeasonTurn.Computer -> {
-                    val step = turns.simulateComputer(scheduled, input)
-                    reference.assertOutcome(step.match.outcome)
-                    squads = squads.afterMatch(step.match)
-                    turn = step.next
-                }
+                is CareerPlay.Invalid -> error("Invalid formation on ${hub.fixture}: ${play.issue}")
+            }
+            assertEquals(callsBefore + 1, rules.calls)
+            assertEquals(hub.fixture, report.fixture)
+            turn = career.continueAfter(report)
+            managedFixtures++
+            if (managedFixtures == 1) {
+                val next = turn as CareerTurn.Hub
+                assertEquals(LeagueFixture(2, 1, 15), next.fixture)
+                assertEquals(CareerArchiveWrite.SAVED, CareerArchive(directory, career).save(3, next))
+                turn = (CareerArchive(directory, career).load(3) as CareerArchiveLoad.Loaded).hub
+                assertEquals(next.progress.playedScores, turn.progress.playedScores)
+                assertEquals(tactic, turn.tactic)
             }
         }
 
-        val completed = turn as RegularSeasonTurn.Complete
+        val completed = turn as CareerTurn.Finished
+        assertEquals(305, rules.calls)
         assertEquals(34, managedFixtures)
-        assertEquals(306, completed.progress.playedScores.size)
-        assertEquals(34, completed.progress.completedMatchdays)
-        assertEquals(referenceStandings(rows), completed.progress.standings())
+        val progress = completed.progress
+        assertEquals(306, progress.playedScores.size)
+        assertEquals(34, progress.completedMatchdays)
+        assertEquals(referenceStandings(rows), progress.standings())
         val title = completed.finale() as SeasonFinale.Champion
         assertEquals(championId.toInt(), title.clubId)
         assertEquals(finalSeed.toUInt(), title.nextSeed)
         assertNull(title.playoff)
 
         val expected = referenceSquads(rows, "final-player")
-        val restart = title.startNextSeason(squads)
+        val restart = title.startNextSeason(completed.squads)
         for (club in initial.season.clubNames.keys) {
-            assertEquals("Final roster for team $club", expected.roster(club), squads.roster(club))
-            assertEquals(squads.roster(club).map { it.copy(absence = null, accumulatedYellows = 0) },
+            assertEquals("Final roster for team $club", expected.roster(club), completed.squads.roster(club))
+            assertEquals(completed.squads.roster(club).map { it.copy(absence = null, accumulatedYellows = 0) },
                 restart.squads.roster(club))
         }
         assertTrue(restart.progress.playedScores.isEmpty())
         assertEquals(initial.season.fixtures.first(), restart.progress.nextFixture)
         assertEquals(title.nextSeed, restart.seed)
-        assertTrue(turns.resume(restart.progress, restart.seed) is RegularSeasonTurn.Computer)
+        val nextSeason = career.startNextSeason(completed, title)
+        assertEquals(tactic, nextSeason.tactic)
+        assertEquals(manager, nextSeason.manager)
+        assertEquals(LeagueFixture(1, 16, 1), nextSeason.fixture)
+        assertEquals(1, nextSeason.progress.playedScores.size)
+        assertEquals(306, rules.calls)
     }
 
     @Test
@@ -94,5 +112,20 @@ class SeasonReplayTest {
         assertEquals(Score(1, 1), result.playoff.outcome.score)
         assertEquals(43u, result.nextSeed)
         assertEquals(completed.progress.standings(), result.regularSeason.standings())
+    }
+
+    private class ReplayRules(private val cases: List<ReferenceMatch>) : MatchRules {
+        override val version = OriginalMatchRules.version
+        var calls = 0
+            private set
+
+        override fun simulate(match: MatchInput, seed: UInt): MatchOutcome {
+            val reference = cases.getOrNull(calls++)
+            if (reference != null) {
+                assertEquals(reference.seed, seed)
+                assertEquals("Prepared starters and availability for $match", reference.input, match)
+            }
+            return OriginalMatchRules.simulate(match, seed).also { reference?.assertOutcome(it) }
+        }
     }
 }

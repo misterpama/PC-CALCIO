@@ -32,12 +32,20 @@ data class SeasonPlayer(
 
 class SeasonSquads(rosters: Map<Int, List<SeasonPlayer>>) {
     private val rosters = rosters.mapValues { (_, roster) -> roster.toList() }
+    internal val clubIds: Set<Int> get() = rosters.keys
 
     init {
         require(this.rosters.values.all { roster -> roster.map(SeasonPlayer::id).toSet().size == roster.size })
     }
 
     fun roster(clubId: Int): List<SeasonPlayer> = rosters.getValue(clubId)
+
+    internal fun withPositions(clubId: Int, positions: Map<Int, Int>): SeasonSquads {
+        if (positions.isEmpty()) return this
+        val roster = roster(clubId)
+        require(positions.keys.all { id -> roster.any { it.id == id } }) { "Formation references an unknown player" }
+        return SeasonSquads(rosters + (clubId to roster.map { it.copy(position = positions[it.id] ?: it.position) }))
+    }
 
     fun formation(clubId: Int): FormationReadiness {
         val starters = roster(clubId).filter { it.position in 1..11 }.sortedBy(SeasonPlayer::position)

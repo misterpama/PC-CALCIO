@@ -12,7 +12,7 @@ class TacticMatrix(words: List<Int>) {
     private val values = words.toList()
 
     init {
-        require(values.size == STARTERS * WORDS_PER_PLAYER && values.all { it in 0..15 })
+        require(values.size == WORD_COUNT && values.all { it in 0..15 })
     }
 
     fun words(): List<Int> = values.toList()
@@ -38,9 +38,10 @@ class TacticMatrix(words: List<Int>) {
         return (starter - 1) * WORDS_PER_PLAYER + phase.wordOffset
     }
 
-    private companion object {
-        const val STARTERS = 11
-        const val WORDS_PER_PLAYER = 8
+    companion object {
+        private const val STARTERS = 11
+        private const val WORDS_PER_PLAYER = 8
+        internal const val WORD_COUNT = STARTERS * WORDS_PER_PLAYER
     }
 }
 

@@ -74,11 +74,14 @@ The optional season export starts from the same **Campionato Manager**
 post-reload save, with one result already recorded, and executes the original
 result routine for all 305 remaining fixtures. Between calls it uses the
 recovered player-status mutation, not the DOS UI or a new CPU lineup policy.
-The Kotlin replay checks both lineups and availability at each fixture, every
-score and incident, every RNG handoff, the final 18-row table and each player's
-final roster/status data. It finishes with 306 results, club ID 3 as the
-outright champion and RNG `3433863275`. The restart check clears results and
-temporary player statuses while retaining roster and formation data.
+The Kotlin replay runs through `ManagerCareer`, checks both lineups and
+availability at each fixture, every score and incident, every RNG handoff, the
+final 18-row table and each player's final roster/status data. It saves and
+explicitly reloads the Juventus–Bari turn before continuing through all 34
+rounds. It finishes with 306 results, club ID 3 as the outright champion and RNG
+`3433863275`. The restart check retains the manager, formation and tactic,
+clears results and temporary player statuses, and resumes at the first managed
+fixture of the next season after playing the opening computer fixture.
 
 ```powershell
 python tools\verify_manager_reference.py --reference $reference --engine-fixture "$evidence\engine-match.tsv" --season-fixture "$evidence\engine-season.tsv"
@@ -88,9 +91,25 @@ python tools\verify_manager_reference.py --reference $reference --engine-fixture
 The two-finalist playoff and its 5–4 penalty outcome on a draw are tested with a
 constructed tied season, based on the recovered original result branch. This
 is not an original-playoff screen replay. A tie among more than two leaders is
-reported as unresolved. The headless test does not exercise CPU lineup
-selection, a career archive, market or cash changes, multiple-manager
-handoffs, or Android navigation. These remain separate acceptance checks.
+reported as unresolved. The headless test uses recorded player positions
+instead of a CPU lineup selection policy. It does not exercise market or cash
+changes, multiple-manager handoffs, or Android navigation.
+
+## Local career archive
+
+The headless engine stores ten explicit championship slots. The native format
+is versioned independently from the league inputs and match rules; it is not a
+DOS `.LIGA` importer. Each record retains the managed turn's scores, seed,
+rosters, positions, player statuses and active tactic. An occupied slot
+requires explicit overwrite, saves replace the file atomically, and loading a
+missing, damaged or incompatible slot does not modify it. Starting a new
+career never reads an archive.
+
+Formation preflight presents a decision without simulating the match. The
+managed result produces a report with the actual lineups, outcome and gate
+when venue data is provided. Only continuing from that report steps the
+computer fixtures and opens the next managed turn. The archive is not wired to
+Android dialogs yet, and it does not persist market, finance or news state.
 
 ## Original Tattiche edit and reload
 

@@ -1,0 +1,106 @@
+package it.pccalcio.domain
+
+import java.nio.file.Files
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class CareerArchiveTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private val league = RegularSeason(
+        mapOf(0 to "Home", 1 to "Away"), listOf(LeagueFixture(1, 0, 1), LeagueFixture(2, 1, 0)),
+    )
+    private val neutralFormation = ComputerFormation { _, _, _ -> emptyMap() }
+    private val initialTactic = Tactic("Original", TacticMatrix(List(TacticMatrix.WORD_COUNT) { 0 }))
+    private val customTactic = initialTactic.copy(name = "Edited",
+        matrix = initialTactic.matrix.move(2, TacticalPhase.ATTACK, TacticalPosition(4, 3)))
+    private val manager = CareerManager("Manager", 0)
+    private val squads = SeasonSquads((0..1).associateWith {
+        (1..14).map { slot -> SeasonPlayer(slot, slot, 65, goalkeeper = slot == 1) }
+    })
+
+    @Test
+    fun `explicit confirmed overwrite retains the edited formation and tactic on a fresh instance`() {
+        val dir = folder.newFolder().toPath()
+        val career = ManagerCareer(league, "test-v1", neutralFormation)
+        val archive = CareerArchive(dir, career)
+        val source = career.start(manager, 42u, squads, initialTactic)
+        val swapped = career.swapPositions(source, 11, 14) as CareerSwap.Accepted
+        val edited = career.chooseTactic(swapped.hub, customTactic)
+        assertEquals(List(10) { CareerArchiveEntry.Empty }, archive.entries())
+        assertEquals(CareerArchiveWrite.SAVED, archive.save(3, source))
+        val path = dir.resolve("career-3.pcc")
+        val originalBytes = Files.readAllBytes(path)
+
+        assertEquals(CareerArchiveWrite.CONFIRM_OVERWRITE, archive.save(3, edited))
+        assertArrayEquals(originalBytes, Files.readAllBytes(path))
+        assertEquals(CareerArchiveWrite.SAVED, archive.save(3, edited, overwrite = true))
+
+        val restartedCareer = ManagerCareer(RegularSeason(league.clubNames, league.fixtures), "test-v1", neutralFormation)
+        val restartedArchive = CareerArchive(dir, restartedCareer)
+        val newSetup = restartedCareer.start(CareerManager("New", 1), 81u, squads, initialTactic)
+        assertEquals(1, newSetup.manager.clubId)
+        assertEquals(initialTactic, newSetup.tactic)
+        assertEquals(CareerArchiveEntry.Saved(manager, 1), restartedArchive.entries()[3])
+        val loaded = (restartedArchive.load(3) as CareerArchiveLoad.Loaded).hub
+        assertEquals(manager, loaded.manager)
+        assertEquals(42u, loaded.turn.seed)
+        assertEquals(source.fixture, loaded.fixture)
+        assertEquals(edited.squads.roster(0), loaded.squads.roster(0))
+        assertEquals(14, loaded.squads.roster(0).first { it.id == 11 }.position)
+        assertEquals(customTactic, loaded.tactic)
+    }
+
+    @Test
+    fun `load distinguishes missing incompatible and damaged slots without changing them`() {
+        val dir = folder.newFolder().toPath()
+        val career = ManagerCareer(league, "v1", neutralFormation)
+        val archive = CareerArchive(dir, career)
+        assertEquals(CareerArchiveLoad.Empty, archive.load(9))
+        assertFalse(Files.exists(dir.resolve("career-9.pcc")))
+        assertThrows(IllegalArgumentException::class.java) { archive.load(10) }
+        val hub = career.start(manager, 1u, squads, initialTactic)
+        archive.save(0, hub)
+        val path = dir.resolve("career-0.pcc")
+        val bytes = Files.readAllBytes(path)
+        val updated = CareerArchive(dir, ManagerCareer(league, "v2", neutralFormation))
+        assertEquals(CareerArchiveLoad.Incompatible, updated.load(0))
+        assertThrows(IllegalArgumentException::class.java) { updated.save(0, hub, overwrite = true) }
+        assertArrayEquals(bytes, Files.readAllBytes(path))
+        val corrupted = bytes.copyOf().apply { this[lastIndex] = (last().toInt() xor 1).toByte() }
+        Files.write(path, corrupted)
+        assertEquals(CareerArchiveLoad.Damaged, archive.load(0))
+        assertEquals(CareerArchiveEntry.Damaged, archive.entries()[0])
+        assertArrayEquals(corrupted, Files.readAllBytes(path))
+    }
+
+    @Test
+    fun `a loaded starter suspension still requires explicit confirmation before simulation`() {
+        val dir = folder.newFolder().toPath()
+        var simulations = 0
+        val career = ManagerCareer(league, "test-v1", neutralFormation, object : MatchRules {
+            override val version = "red-card-test"
+            override fun simulate(match: MatchInput, seed: UInt): MatchOutcome {
+                val events = if (simulations++ == 0) listOf(Booking(0, 2, Card.RED, 25)) else emptyList()
+                return MatchOutcome(Score(1, 0), emptyList(), events, emptyList(), seed + 1u)
+            }
+        })
+        val first = career.play(career.start(manager, 40u, squads, initialTactic)) as CareerPlay.Report
+        val second = career.continueAfter(first) as CareerTurn.Hub
+        CareerArchive(dir, career).save(0, second)
+        val loaded = (CareerArchive(dir, career).load(0) as CareerArchiveLoad.Loaded).hub
+        val warning = career.play(loaded) as CareerPlay.ConfirmDefections
+        assertEquals(listOf(2), warning.playerIds)
+        assertEquals(1, simulations)
+        val report = career.confirmDefections(warning)
+        assertEquals(LeagueFixture(2, 1, 0), report.fixture)
+        assertFalse(report.lineups.away.players.first { it.id == 2 }.available)
+        assertEquals(42u, report.outcome.nextSeed)
+        assertEquals(2, simulations)
+    }
+}
