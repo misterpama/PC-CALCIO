@@ -6,29 +6,53 @@ data class CareerManager(val name: String, val clubId: Int) {
     }
 }
 
+data class CareerParticipant(val manager: CareerManager, val tactic: Tactic)
+
 fun interface ComputerFormation {
     fun positions(squads: SeasonSquads, fixture: LeagueFixture, clubId: Int): Map<Int, Int>
 }
 
+internal data class CareerState(
+    val participants: List<CareerParticipant>,
+    val squads: SeasonSquads,
+    val market: PlayerMarket?,
+    val news: NewsFeed = NewsFeed(),
+    val statements: Map<Int, WeeklyCash> = emptyMap(),
+) {
+    val managedClubs: Set<Int> get() = participants.map { it.manager.clubId }.toSet()
+}
+
 sealed interface CareerTurn {
     class Hub internal constructor(
-        val manager: CareerManager,
-        val tactic: Tactic,
-        val squads: SeasonSquads,
+        private val participant: CareerParticipant,
+        internal val state: CareerState,
         internal val turn: RegularSeasonTurn.Managed,
         internal val owner: ManagerCareer,
+        val financeDecisions: MatchFinanceDecisions = MatchFinanceDecisions(),
     ) : CareerTurn {
+        val manager: CareerManager get() = participant.manager
+        val tactic: Tactic get() = participant.tactic
+        val participants: List<CareerParticipant> get() = state.participants
+        val squads: SeasonSquads get() = state.squads
         val fixture: LeagueFixture get() = turn.fixture
         val progress: SeasonProgress get() = turn.progress
+        val finance: ClubFinance? get() = state.market?.accounts?.get(manager.clubId)
+        val weeklyCash: WeeklyCash? get() = state.statements[manager.clubId]
+        fun news(category: NewsCategory): List<CareerNews> = state.news.view(category)
     }
 
+    class HeadToHead internal constructor(
+        val managers: List<CareerManager>,
+        val fixture: LeagueFixture,
+        val progress: SeasonProgress,
+    ) : CareerTurn
+
     class Finished internal constructor(
-        val manager: CareerManager,
-        val tactic: Tactic,
-        val squads: SeasonSquads,
+        internal val state: CareerState,
         private val turn: RegularSeasonTurn.Complete,
         internal val owner: ManagerCareer,
     ) : CareerTurn {
+        val squads: SeasonSquads get() = state.squads
         val progress: SeasonProgress get() = turn.progress
         fun finale(): SeasonFinale = turn.finale()
     }
@@ -42,10 +66,8 @@ sealed interface CareerPlay {
         internal val gate: MatchGate?,
     ) : CareerPlay
     class Report internal constructor(
-        internal val manager: CareerManager,
-        internal val tactic: Tactic,
         internal val report: ManagedMatchReport,
-        internal val squads: SeasonSquads,
+        internal val state: CareerState,
         val lineups: MatchInput,
         val gate: MatchGate?,
         internal val owner: ManagerCareer,
@@ -60,6 +82,12 @@ sealed interface CareerSwap {
     class Rejected internal constructor(val issue: FormationIssue) : CareerSwap
 }
 
+sealed interface CareerTransfer {
+    class Accepted internal constructor(val hub: CareerTurn.Hub, val record: TransferRecord) : CareerTransfer
+    class Rejected internal constructor(val issue: TransferIssue) : CareerTransfer
+    data object Declined : CareerTransfer
+}
+
 class ManagerCareer(
     internal val season: RegularSeason,
     internal val leagueVersion: String,
@@ -72,11 +100,18 @@ class ManagerCareer(
         require(leagueVersion.isNotBlank() && matchRulesVersion.isNotBlank())
     }
 
-    fun start(manager: CareerManager, seed: UInt, squads: SeasonSquads, tactic: Tactic): CareerTurn.Hub {
-        require(squads.clubIds == season.clubNames.keys) { "Squads do not match the league" }
-        val turns = turns(manager)
-        val initial = turns.resume(season.progress(), seed)
-        return advance(manager, tactic, squads, initial) as CareerTurn.Hub
+    fun start(manager: CareerManager, seed: UInt, squads: SeasonSquads, tactic: Tactic): CareerTurn.Hub =
+        start(listOf(CareerParticipant(manager, tactic)), seed, squads) as CareerTurn.Hub
+
+    fun start(
+        participants: List<CareerParticipant>,
+        seed: UInt,
+        squads: SeasonSquads,
+        market: PlayerMarket? = null,
+    ): CareerTurn {
+        val state = CareerState(participants.toList(), squads, market)
+        validate(state)
+        return advance(state, turns(state).resume(season.progress(), seed))
     }
 
     internal fun restore(
@@ -85,26 +120,56 @@ class ManagerCareer(
         scores: List<Score>,
         squads: SeasonSquads,
         tactic: Tactic,
-    ): CareerTurn.Hub {
-        require(squads.clubIds == season.clubNames.keys) { "Squads do not match the league" }
-        val turn = turns(manager).resume(season.progress(scores), seed)
+    ): CareerTurn.Hub = restore(CareerState(listOf(CareerParticipant(manager, tactic)), squads, null), seed, scores)
+
+    internal fun restore(state: CareerState, seed: UInt, scores: List<Score>): CareerTurn.Hub {
+        validate(state)
+        val turn = turns(state).resume(season.progress(scores), seed)
         require(turn is RegularSeasonTurn.Managed) { "A career archive must resume at a managed fixture" }
-        return CareerTurn.Hub(manager, tactic, squads, turn, this)
+        val hub = managedTurn(state, turn)
+        require(hub is CareerTurn.Hub) { "Head-to-head archives require the original handoff rules" }
+        return hub
     }
 
     fun chooseTactic(hub: CareerTurn.Hub, tactic: Tactic): CareerTurn.Hub {
         require(hub.owner === this)
-        return CareerTurn.Hub(hub.manager, tactic, hub.squads, hub.turn, this)
+        val participants = hub.participants.map {
+            if (it.manager == hub.manager) it.copy(tactic = tactic) else it
+        }
+        return rebuild(hub, hub.state.copy(participants = participants))
     }
 
     fun swapPositions(hub: CareerTurn.Hub, firstId: Int, secondId: Int): CareerSwap {
         require(hub.owner === this)
         return when (val swap = hub.squads.swapPositions(hub.manager.clubId, firstId, secondId)) {
-            is FormationSwap.Accepted -> CareerSwap.Accepted(
-                CareerTurn.Hub(hub.manager, hub.tactic, swap.squads, hub.turn, this)
-            )
+            is FormationSwap.Accepted -> CareerSwap.Accepted(rebuild(hub, hub.state.copy(squads = swap.squads)))
             is FormationSwap.Rejected -> CareerSwap.Rejected(swap.issue)
         }
+    }
+
+    fun borrowCredit(hub: CareerTurn.Hub, amount: Long): CareerTurn.Hub = changeAccount(hub) { it.borrow(amount) }
+
+    fun repayCredit(hub: CareerTurn.Hub, amount: Long): CareerTurn.Hub = changeAccount(hub) { it.repay(amount) }
+
+    fun changeRepaymentTerm(hub: CareerTurn.Hub, weeks: Int): CareerTurn.Hub =
+        changeAccount(hub) { it.changeTerm(hub.fixture.matchday, weeks) }
+
+    fun setMatchFinanceDecisions(hub: CareerTurn.Hub, decisions: MatchFinanceDecisions): CareerTurn.Hub {
+        require(hub.owner === this && hub.finance != null)
+        val venue = decisions.venue
+        require(venue == null || hub.fixture.homeId == hub.manager.clubId && venue.capacity == hub.finance?.venue?.capacity)
+        return rebuild(hub, hub.state, decisions)
+    }
+
+    fun purchase(hub: CareerTurn.Hub, listing: MarketListing, offer: Long): CareerTransfer {
+        val market = market(hub)
+        return transfer(hub, market.purchase(hub.squads, hub.fixture.matchday, hub.manager.clubId, listing, offer))
+    }
+
+    fun resolveSale(hub: CareerTurn.Hub, playerId: Int, buyingClub: Int, offer: Long, accepted: Boolean): CareerTransfer {
+        val market = market(hub)
+        return transfer(hub, market.resolveSale(hub.squads, hub.fixture.matchday, hub.manager.clubId,
+            playerId, buyingClub, offer, accepted))
     }
 
     fun play(hub: CareerTurn.Hub, venue: VenuePrices? = null, openingRankIndex: Int? = null): CareerPlay {
@@ -121,59 +186,119 @@ class ManagerCareer(
 
     fun continueAfter(report: CareerPlay.Report): CareerTurn {
         require(report.owner === this)
-        return advance(report.manager, report.tactic, report.squads, turns(report.manager).continueAfter(report.report))
+        return advance(report.state, turns(report.state).continueAfter(report.report))
     }
 
-    fun startNextSeason(finished: CareerTurn.Finished, champion: SeasonFinale.Champion): CareerTurn.Hub {
+    fun startNextSeason(finished: CareerTurn.Finished, champion: SeasonFinale.Champion): CareerTurn {
         require(finished.owner === this && finished.progress === champion.regularSeason)
         val next = champion.startNextSeason(champion.playoff?.squads ?: finished.squads)
-        val turn = turns(finished.manager).resume(next.progress, next.seed)
-        return advance(finished.manager, finished.tactic, next.squads, turn) as CareerTurn.Hub
+        val state = finished.state.copy(
+            squads = next.squads,
+            market = finished.state.market?.nextSeason(champion.regularSeason.standings()),
+            news = NewsFeed(),
+            statements = emptyMap(),
+        )
+        return advance(state, turns(state).resume(next.progress, next.seed))
     }
 
     private fun playChecked(hub: CareerTurn.Hub, gate: MatchGate?): CareerPlay.Report {
         require(hub.owner === this)
         val fixture = hub.fixture
-        val prepared = prepare(hub.squads, fixture, hub.manager)
+        val prepared = prepare(hub.state, fixture)
         val lineups = prepared.matchInput(fixture)
-        val report = turns(hub.manager).play(hub.turn, lineups)
-        return CareerPlay.Report(hub.manager, hub.tactic, report, prepared.afterMatch(report.match), lineups, gate, this)
+        val report = turns(hub.state).play(hub.turn, lineups)
+        var state = applyMatch(hub.state, prepared, report.match)
+        hub.state.market?.let { market ->
+            val club = hub.manager.clubId
+            val cash = market.accounts.getValue(club)
+                .settle(club, fixture, report.match.outcome.score, requireNotNull(gate), hub.financeDecisions)
+            state = state.copy(market = market.withAccounts(mapOf(club to cash.current)),
+                statements = state.statements + (club to cash))
+        }
+        return CareerPlay.Report(report, state, lineups, gate, this)
     }
 
-    private fun gate(hub: CareerTurn.Hub, venue: VenuePrices?, openingRankIndex: Int?): MatchGate? = venue?.let {
+    private fun gate(hub: CareerTurn.Hub, provided: VenuePrices?, openingRankIndex: Int?): MatchGate? {
         val fixture = hub.fixture
+        val home = hub.state.market?.accounts?.get(fixture.homeId)
+        val prices = hub.financeDecisions.venue ?: home?.venue ?: provided ?: return null
         val rank = if (fixture.matchday == 1) {
-            requireNotNull(openingRankIndex) { "An opening fixture requires the recorded home rank" }
+            requireNotNull(home?.openingRankIndex ?: openingRankIndex) { "An opening fixture requires the recorded home rank" }
         } else hub.progress.standings().first { row -> row.clubId == fixture.homeId }.rank - 1
-        MatchGateRules.calculate(fixture, rank, it)
+        return MatchGateRules.calculate(fixture, rank, prices)
     }
 
-    private fun advance(
-        manager: CareerManager,
-        tactic: Tactic,
-        startingSquads: SeasonSquads,
-        startingTurn: RegularSeasonTurn,
-    ): CareerTurn {
-        val turns = turns(manager)
-        var squads = startingSquads
+    private fun advance(initial: CareerState, startingTurn: RegularSeasonTurn): CareerTurn {
+        val turns = turns(initial)
+        var state = initial
         var turn = startingTurn
         while (turn is RegularSeasonTurn.Computer) {
-            squads = prepare(squads, turn.fixture, manager)
-            val step = turns.simulateComputer(turn, squads.matchInput(turn.fixture))
-            squads = squads.afterMatch(step.match)
+            val prepared = prepare(state, turn.fixture)
+            val step = turns.simulateComputer(turn, prepared.matchInput(turn.fixture))
+            state = applyMatch(state, prepared, step.match)
             turn = step.next
         }
         return when (turn) {
-            is RegularSeasonTurn.Managed -> CareerTurn.Hub(manager, tactic, squads, turn, this)
-            is RegularSeasonTurn.Complete -> CareerTurn.Finished(manager, tactic, squads, turn, this)
+            is RegularSeasonTurn.Managed -> managedTurn(state, turn)
+            is RegularSeasonTurn.Complete -> CareerTurn.Finished(state, turn, this)
             is RegularSeasonTurn.Computer -> error("Computer turn was not advanced")
         }
     }
 
-    private fun prepare(squads: SeasonSquads, fixture: LeagueFixture, manager: CareerManager): SeasonSquads =
-        listOf(fixture.homeId, fixture.awayId).filter { it != manager.clubId }.fold(squads) { state, clubId ->
-            state.withPositions(clubId, computerFormation.positions(state, fixture, clubId))
-        }
+    private fun managedTurn(state: CareerState, turn: RegularSeasonTurn.Managed): CareerTurn {
+        val active = state.participants.filter { turn.fixture.involves(it.manager.clubId) }
+        return if (active.size == 1) CareerTurn.Hub(active.single(), state, turn, this)
+        else CareerTurn.HeadToHead(active.map(CareerParticipant::manager), turn.fixture, turn.progress)
+    }
 
-    private fun turns(manager: CareerManager) = RegularSeasonTurns(manager.clubId, matchRules)
+    private fun applyMatch(state: CareerState, prepared: SeasonSquads, match: PlayedLeagueMatch): CareerState {
+        val squads = prepared.afterMatch(match)
+        return state.copy(squads = squads, news = state.news.afterMatch(match, prepared, squads))
+    }
+
+    private fun prepare(state: CareerState, fixture: LeagueFixture): SeasonSquads {
+        val managed = state.managedClubs
+        return listOf(fixture.homeId, fixture.awayId).filterNot { it in managed }.fold(state.squads) { squads, clubId ->
+            squads.withPositions(clubId, computerFormation.positions(squads, fixture, clubId))
+        }
+    }
+
+    private fun rebuild(
+        hub: CareerTurn.Hub,
+        state: CareerState,
+        decisions: MatchFinanceDecisions = hub.financeDecisions,
+    ): CareerTurn.Hub {
+        val participant = state.participants.single { it.manager == hub.manager }
+        return CareerTurn.Hub(participant, state, hub.turn, this, decisions)
+    }
+
+    private fun changeAccount(hub: CareerTurn.Hub, change: (ClubFinance) -> ClubFinance): CareerTurn.Hub {
+        val market = market(hub)
+        val club = hub.manager.clubId
+        return rebuild(hub, hub.state.copy(market = market.withAccounts(mapOf(club to change(market.accounts.getValue(club))))))
+    }
+
+    private fun market(hub: CareerTurn.Hub): PlayerMarket {
+        require(hub.owner === this)
+        return requireNotNull(hub.state.market) { "Career has no verified finance or market inputs" }
+    }
+
+    private fun transfer(hub: CareerTurn.Hub, result: TransferResult): CareerTransfer = when (result) {
+        is TransferResult.Accepted -> CareerTransfer.Accepted(
+            rebuild(hub, hub.state.copy(squads = result.squads, market = result.market,
+                news = hub.state.news.transfer(result.transfer))),
+            result.transfer,
+        )
+        is TransferResult.Rejected -> CareerTransfer.Rejected(result.issue)
+        TransferResult.Declined -> CareerTransfer.Declined
+    }
+
+    private fun validate(state: CareerState) {
+        require(state.squads.clubIds == season.clubNames.keys) { "Squads do not match the league" }
+        require(state.participants.isNotEmpty() && state.managedClubs.size == state.participants.size)
+        require(season.clubNames.keys.containsAll(state.managedClubs))
+        state.market?.let { require(it.accounts.keys == season.clubNames.keys && it.managedClubs == state.managedClubs) }
+    }
+
+    private fun turns(state: CareerState) = RegularSeasonTurns(state.managedClubs, matchRules)
 }

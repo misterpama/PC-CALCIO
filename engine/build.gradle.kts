@@ -11,13 +11,11 @@ dependencies {
 }
 
 tasks.test {
-    providers.gradleProperty("referenceFixture").orNull?.let {
-        systemProperty("pcCalcio.referenceFixture", rootProject.file(it).path)
-    }
-    providers.gradleProperty("seasonReferenceFixture").orNull?.let {
-        systemProperty("pcCalcio.seasonReferenceFixture", rootProject.file(it).path)
-    }
-    providers.gradleProperty("tacticReferenceFixture").orNull?.let {
-        systemProperty("pcCalcio.tacticReferenceFixture", rootProject.file(it).path)
+    for (property in listOf("referenceFixture", "seasonReferenceFixture", "tacticReferenceFixture", "careerReferenceFixture")) {
+        providers.gradleProperty(property).orNull?.let {
+            val fixture = rootProject.file(it)
+            systemProperty("pcCalcio.$property", fixture.path)
+            inputs.file(fixture)
+        }
     }
 }

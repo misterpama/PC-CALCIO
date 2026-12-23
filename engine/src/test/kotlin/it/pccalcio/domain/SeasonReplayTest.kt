@@ -78,7 +78,7 @@ class SeasonReplayTest {
         assertTrue(restart.progress.playedScores.isEmpty())
         assertEquals(initial.season.fixtures.first(), restart.progress.nextFixture)
         assertEquals(title.nextSeed, restart.seed)
-        val nextSeason = career.startNextSeason(completed, title)
+        val nextSeason = career.startNextSeason(completed, title) as CareerTurn.Hub
         assertEquals(tactic, nextSeason.tactic)
         assertEquals(manager, nextSeason.manager)
         assertEquals(LeagueFixture(1, 16, 1), nextSeason.fixture)

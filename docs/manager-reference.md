@@ -100,7 +100,9 @@ changes, multiple-manager handoffs, or Android navigation.
 The headless engine stores ten explicit championship slots. The native format
 is versioned independently from the league inputs and match rules; it is not a
 DOS `.LIGA` importer. Each record retains the managed turn's scores, seed,
-rosters, positions, player statuses and active tactic. An occupied slot
+rosters, positions, player statuses, manager profiles and each active tactic.
+Version 2 also preserves the market, finance statements, and news; it still
+loads version 1 saves. An occupied slot
 requires explicit overwrite, saves replace the file atomically, and loading a
 missing, damaged or incompatible slot does not modify it. Starting a new
 career never reads an archive.
@@ -108,8 +110,33 @@ career never reads an archive.
 Formation preflight presents a decision without simulating the match. The
 managed result produces a report with the actual lineups, outcome and gate
 when venue data is provided. Only continuing from that report steps the
-computer fixtures and opens the next managed turn. The archive is not wired to
-Android dialogs yet, and it does not persist market, finance or news state.
+computer fixtures and opens the next managed turn. Match finance drafts are
+not stored by a pre-match save, as observed in the original. The archive is
+not wired to Android dialogs yet.
+
+## Credit, market purchase, and separate managed turns
+
+A second DOS playthrough starts at Brescia–Juventus. After the report and
+**Continua** it reaches Torino–Inter, and then Inter–Roma on matchday 2.
+The test uses the recorded scores to isolate career transitions from match
+simulation. It compares all three fixture handoffs, the 200 million lire
+credit, its change from one to three weeks, a 1.117 billion lire purchase
+from Lazio, the buyer's cash/ledger and both teams' roster order, and the
+next installment and post-match cash. Lazio's cash is unchanged. The
+transfer keeps the player's origin club and base position. The archive
+round-trip retains the purchase restriction, market news, and weekly cash
+statement, but not unplayed price or bonus drafts.
+
+With `$evidence` set to the private directory of the six recorded saves:
+
+```powershell
+python tools\verify_manager_career.py --evidence $evidence --engine-fixture "$evidence\engine-career.tsv"
+.\gradlew.bat :engine:test "-PcareerReferenceFixture=$evidence\engine-career.tsv"
+```
+
+The verifier exports numeric projections only. The test does not establish
+two-human handoff within one fixture, CPU coaching, other market negotiations,
+home settlement or TV-rights timing, or the complete original news lifecycle.
 
 ## Original Tattiche edit and reload
 

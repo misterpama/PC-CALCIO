@@ -22,12 +22,20 @@ class ManagedMatchReport internal constructor(val match: PlayedLeagueMatch)
 class ComputerMatchStep internal constructor(val match: PlayedLeagueMatch, val next: RegularSeasonTurn)
 
 class RegularSeasonTurns(
-    private val managedClubId: Int,
+    managedClubIds: Set<Int>,
     private val matchRules: MatchRules = OriginalMatchRules,
 ) {
+    private val managedClubIds = managedClubIds.toSet()
+
+    constructor(managedClubId: Int, matchRules: MatchRules = OriginalMatchRules) : this(setOf(managedClubId), matchRules)
+
+    init {
+        require(this.managedClubIds.isNotEmpty())
+    }
+
     fun resume(progress: SeasonProgress, seed: UInt): RegularSeasonTurn {
-        require(managedClubId in progress.season.clubNames) { "Unknown managed club: $managedClubId" }
-        return when (progress.nextFixture?.involves(managedClubId)) {
+        require(progress.season.clubNames.keys.containsAll(managedClubIds)) { "Unknown managed club" }
+        return when (progress.nextFixture?.let(::isManaged)) {
             true -> RegularSeasonTurn.Managed(progress, seed)
             false -> RegularSeasonTurn.Computer(progress, seed)
             null -> RegularSeasonTurn.Complete(progress, seed)
@@ -35,21 +43,23 @@ class RegularSeasonTurns(
     }
 
     fun play(turn: RegularSeasonTurn.Managed, lineups: MatchInput): ManagedMatchReport {
-        require(turn.fixture.involves(managedClubId))
+        require(isManaged(turn.fixture))
         return ManagedMatchReport(simulate(turn, lineups))
     }
 
     fun continueAfter(report: ManagedMatchReport): RegularSeasonTurn {
         val match = report.match
-        require(match.fixture.involves(managedClubId))
+        require(isManaged(match.fixture))
         return resume(match.progress, match.outcome.nextSeed)
     }
 
     fun simulateComputer(turn: RegularSeasonTurn.Computer, lineups: MatchInput): ComputerMatchStep {
-        require(!turn.fixture.involves(managedClubId))
+        require(!isManaged(turn.fixture))
         val match = simulate(turn, lineups)
         return ComputerMatchStep(match, resume(match.progress, match.outcome.nextSeed))
     }
+
+    private fun isManaged(fixture: LeagueFixture): Boolean = fixture.homeId in managedClubIds || fixture.awayId in managedClubIds
 
     private fun simulate(turn: RegularSeasonTurn.Scheduled, lineups: MatchInput): PlayedLeagueMatch {
         val fixture = turn.fixture

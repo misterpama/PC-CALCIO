@@ -16,6 +16,9 @@ data class SeasonPlayer(
     val accumulatedYellows: Int = 0,
     val goalkeeper: Boolean = false,
     val foreign: Boolean = false,
+    val name: String? = null,
+    val originClubId: Int? = null,
+    val basePosition: Int? = null,
 ) {
     init {
         require(accumulatedYellows in 0..255)
@@ -45,6 +48,19 @@ class SeasonSquads(rosters: Map<Int, List<SeasonPlayer>>) {
         val roster = roster(clubId)
         require(positions.keys.all { id -> roster.any { it.id == id } }) { "Formation references an unknown player" }
         return SeasonSquads(rosters + (clubId to roster.map { it.copy(position = positions[it.id] ?: it.position) }))
+    }
+
+    internal fun transfer(seller: Int, playerId: Int, buyer: Int): SeasonSquads {
+        val selling = roster(seller)
+        val buying = roster(buyer)
+        val player = selling.single { it.id == playerId }
+        val remaining = selling.filterNot { it.id == playerId }.mapIndexed { index, teammate ->
+            teammate.copy(id = index, position = teammate.position - if (teammate.position > player.position) 1 else 0)
+        }
+        val joiningId = buying.size.takeUnless { id -> buying.any { it.id == id } }
+            ?: (buying.maxOf(SeasonPlayer::id) + 1)
+        val joining = player.copy(id = joiningId, position = buying.size + 1)
+        return SeasonSquads(rosters + (seller to remaining) + (buyer to buying + joining))
     }
 
     fun formation(clubId: Int): FormationReadiness {

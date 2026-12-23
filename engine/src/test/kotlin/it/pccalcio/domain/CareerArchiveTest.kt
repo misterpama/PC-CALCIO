@@ -1,6 +1,9 @@
 package it.pccalcio.domain
 
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
 import java.nio.file.Files
+import java.util.zip.CRC32
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -102,5 +105,55 @@ class CareerArchiveTest {
         assertFalse(report.lineups.away.players.first { it.id == 2 }.available)
         assertEquals(42u, report.outcome.nextSeed)
         assertEquals(2, simulations)
+    }
+
+    @Test
+    fun `version one archives load with a single manager and no finance state`() {
+        val directory = folder.newFolder().toPath()
+        val payload = ByteArrayOutputStream()
+        val career = ManagerCareer(league, "test-v1", neutralFormation)
+        DataOutputStream(payload).use { output ->
+            output.writeInt(0x50434341)
+            output.writeInt(1)
+            output.writeUTF("test-v1")
+            output.writeUTF(OriginalMatchRules.version)
+            output.writeUTF(manager.name)
+            output.writeInt(manager.clubId)
+            output.writeInt(42)
+            output.writeUTF(customTactic.name)
+            customTactic.matrix.words().forEach(output::writeByte)
+            output.writeInt(0)
+            repeat(2) { club ->
+                output.writeInt(squads.roster(club).size)
+                for (player in squads.roster(club)) {
+                    output.writeInt(player.id)
+                    output.writeInt(player.position)
+                    output.writeInt(player.rating)
+                    output.writeBoolean(player.goalkeeper)
+                    output.writeBoolean(player.foreign)
+                    output.writeByte(0)
+                    output.writeByte(0)
+                }
+            }
+            val checksum = CRC32().apply { update(payload.toByteArray()) }.value
+            output.writeInt(checksum.toInt())
+        }
+        Files.write(directory.resolve("career-4.pcc"), payload.toByteArray())
+        val loaded = (CareerArchive(directory, career).load(4) as CareerArchiveLoad.Loaded).hub
+        assertEquals(listOf(CareerParticipant(manager, customTactic)), loaded.participants)
+        assertEquals(42u, loaded.turn.seed)
+        assertEquals(squads.roster(0), loaded.squads.roster(0))
+        assertEquals(null, loaded.finance)
+    }
+
+    @Test
+    fun `two managers in one fixture pause without selecting or simulating either side`() {
+        val career = ManagerCareer(league, "test-v1", ComputerFormation { _, _, _ -> error("CPU cannot take over") })
+        val other = CareerManager("Second", 1)
+        val turn = career.start(listOf(CareerParticipant(other, initialTactic), CareerParticipant(manager, customTactic)),
+            42u, squads) as CareerTurn.HeadToHead
+        assertEquals(listOf(other, manager), turn.managers)
+        assertEquals(league.fixtures.first(), turn.fixture)
+        assertEquals(emptyList<Score>(), turn.progress.playedScores)
     }
 }
