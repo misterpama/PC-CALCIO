@@ -14,4 +14,7 @@ tasks.test {
     providers.gradleProperty("referenceFixture").orNull?.let {
         systemProperty("pcCalcio.referenceFixture", rootProject.file(it).path)
     }
+    providers.gradleProperty("tacticReferenceFixture").orNull?.let {
+        systemProperty("pcCalcio.tacticReferenceFixture", rootProject.file(it).path)
+    }
 }

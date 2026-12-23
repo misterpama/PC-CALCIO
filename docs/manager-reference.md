@@ -49,6 +49,43 @@ Save timestamps and random match outcomes can vary in a new run. The verifier
 checks the exact recorded run, not arbitrary repeats. Its Manager archive
 projection deliberately does not infer a general parser for the extra sections.
 
+## Original Tattiche edit and reload
+
+The private tactics fixtures extend the saved Juventus–Bari turn. In the
+original hub, open **Tattiche** and select starter 2. In **Posizione di
+Difesa**, drag the circular marker from `(2, 5)` to `(4, 3)` and click
+**Termina**. This returns to the full pitch with the edit still applied.
+**Memorizza** writes the separate tactic archive, with the manager name
+in the **Giocatore** column; the championship archive also retains the
+edit. Selecting a preset and then loading the custom tactic restores the
+custom marker. Explicitly reopening the championship restores it too.
+
+After reopening, a defence-training decrement changes its stored value
+from 25 to 24. Moving starter 2's attack marker from `(5, 5)` to `(6, 4)`
+and accepting a tactic overwrite updates the archive. From the resulting
+career, another defence-training decrement followed by a preset change
+and confirmed **Annulla** restores the prior tactic matrix but leaves
+training at 23. The tactic and career archives agree on the committed
+coordinates. These cases do not establish training progression, legal
+drag bounds for other players, or an effect on simulated scores.
+
+To run both original-to-Kotlin comparisons, set `$reference` to the
+pinned Manager reference directory and `$evidence` to the directory with
+the private tactics fixtures. With both fixture properties supplied,
+neither original comparison is skipped:
+
+```powershell
+python tools\verify_manager_reference.py --reference $reference --engine-fixture "$evidence\engine-match.tsv"
+python tools\verify_manager_tactics.py --reference $reference --evidence $evidence --engine-fixture "$evidence\engine-tactic.tsv"
+.\gradlew.bat :engine:test "-PreferenceFixture=$evidence\engine-match.tsv" "-PtacticReferenceFixture=$evidence\engine-tactic.tsv"
+```
+
+The tactics verifier pins both tactic files and the three post-edit
+career saves. It checks all matrix words, the owner and name, the
+training values, and unchanged scheduled results. The Kotlin test
+compares the editor's matrix transitions. It does not test an Android
+screen or Android save/load.
+
 ## Android acceptance
 
 - Start in blank Manager setup even when a save exists. Use distinct touch
