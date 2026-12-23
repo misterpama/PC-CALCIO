@@ -57,7 +57,7 @@ def project_fixture(payload, team_offset):
     return state
 
 
-def write_engine_fixture(path, state, results):
+def write_engine_fixture(path, state, results, after, published_table):
     seed = 1234
     with path.open("w", encoding="ascii", newline="\n") as out:
         def row(*fields):
@@ -79,6 +79,19 @@ def write_engine_fixture(path, state, results):
             for event in result["injury_events"]:
                 row("injury", event["team_id"], event["player_id"], event["round_index"], event["duration_rounds"])
             row("end")
+
+        first_turn = next(f["record_id"] for f in state["schedule_records"] if not f["played"])
+        next_turn = next(f["record_id"] for f in after["schedule_records"] if not f["played"])
+        row("league", first_turn, next_turn)
+        for club in after["teams"][:18]:
+            row("club", club["team_id"], club["short_name"])
+        for fixture in after["schedule_records"][:34 * 9]:
+            row("fixture", fixture["round"], fixture["team_a_id"], fixture["team_b_id"])
+            if fixture["played"]:
+                row("recorded-score", fixture["score_a"], fixture["score_b"])
+        for standing in published_table:
+            row("standing", standing["position"] + 1, standing["team_id"], standing["wins"], standing["draws"],
+                standing["losses"], standing["goals_for"], standing["goals_against"])
 
 
 def verify(reference, engine_fixture=None):
@@ -121,6 +134,9 @@ def verify(reference, engine_fixture=None):
     require((schedule[14]["team_a_id"], schedule[14]["team_b_id"]) == (1, 15),
             "Expected Juventus-Bari at the next turn")
     require(lineup(after) == lineup(reloaded), "The round lost the saved formation swap")
+    published_table = oracle.manifest.calculate_pc_standings(after, round_count=1)
+    require([row["team_id"] for row in published_table] == [0, 2, 9, 3, 6, 16, 1, 11, 14, 12, 5, 13, 7, 15, 4, 8, 17, 10],
+            "The completed first-round ranking differs from the original Manager table")
 
     seed = 1234
     results = []
@@ -136,7 +152,7 @@ def verify(reference, engine_fixture=None):
     require(replay_hash == "b43596dc9d12acb8f434fc45d4fab2397a74864bfe8dd3f4bed90787dd9cd7f1",
             "Seeded reference differs in scores, events or RNG state")
     if engine_fixture is not None:
-        write_engine_fixture(engine_fixture, reloaded, results)
+        write_engine_fixture(engine_fixture, reloaded, results, after, published_table)
     print("Stock DOS: archive round trip, formation swap, 9 round-one scores, 5 next-round scores verified.")
     print(f"Seeded routine: {len(results)} fixtures; Brescia-Juventus "
           f"{results[0]['score_a']}-{results[0]['score_b']}; final RNG {seed}.")

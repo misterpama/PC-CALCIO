@@ -49,6 +49,23 @@ Save timestamps and random match outcomes can vary in a new run. The verifier
 checks the exact recorded run, not arbitrary repeats. Its Manager archive
 projection deliberately does not infer a general parser for the extra sections.
 
+## Regular-season results and turn order
+
+The same `-PreferenceFixture` export supplies the regular-season schedule,
+recorded scores and published first-round standings. The Kotlin test resumes at
+Brescia–Juventus using the recorded stock scores, stops on the managed report,
+and then steps the intervening computer fixtures until Juventus–Bari. The saved
+score ledger has 14 matches at that turn, but **Classifica** counts just the
+first nine and **Risultati** leaves every second-round score blank. The test
+compares all 18 standings rows and the nine published first-round scores.
+
+The regular-season turn code consumes already-prepared lineups and returns
+each match outcome; it does not select CPU lineups, apply preflight, persist a
+career, resolve multiple managers, or implement playoffs. The recorded-score
+test checks scheduling and publication, not player preparation or a full
+original-season simulation. The seeded eight-match comparison still tests the
+original match routine separately.
+
 ## Original Tattiche edit and reload
 
 The private tactics fixtures extend the saved Juventus–Bari turn. In the
