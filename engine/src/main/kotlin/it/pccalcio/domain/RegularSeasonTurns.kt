@@ -53,9 +53,7 @@ class RegularSeasonTurns(
 
     private fun simulate(turn: RegularSeasonTurn.Scheduled, lineups: MatchInput): PlayedLeagueMatch {
         val fixture = turn.fixture
-        require(lineups.home.teamId == fixture.homeId && lineups.away.teamId == fixture.awayId &&
-            lineups.roundIndex == fixture.matchday - 1
-        ) { "Lineups do not belong to the scheduled fixture" }
+        require(fixture.accepts(lineups)) { "Lineups do not belong to the scheduled fixture" }
         val outcome = matchRules.simulate(lineups, turn.seed)
         return PlayedLeagueMatch(fixture, outcome, turn.progress.record(outcome.score))
     }

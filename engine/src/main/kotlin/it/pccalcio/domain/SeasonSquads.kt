@@ -1,0 +1,142 @@
+package it.pccalcio.domain
+
+enum class AbsenceCause { INJURY, RED_CARD, DOUBLE_YELLOW, ACCUMULATED_YELLOWS }
+
+data class PlayerAbsence(val cause: AbsenceCause, val startRound: Int, val duration: Int) {
+    init {
+        require(startRound >= 0 && duration > 0)
+    }
+}
+
+data class SeasonPlayer(
+    val id: Int,
+    val position: Int,
+    val rating: Int,
+    val absence: PlayerAbsence? = null,
+    val accumulatedYellows: Int = 0,
+    val goalkeeper: Boolean = false,
+    val foreign: Boolean = false,
+) {
+    init {
+        require(accumulatedYellows in 0..255)
+    }
+
+    internal fun afterRound(round: Int): SeasonPlayer {
+        val remaining = absence?.takeIf { round - it.startRound < it.duration }
+        return if (remaining == null && accumulatedYellows >= 5) {
+            copy(absence = PlayerAbsence(AbsenceCause.ACCUMULATED_YELLOWS, round, 1),
+                accumulatedYellows = accumulatedYellows - 5)
+        } else copy(absence = remaining)
+    }
+}
+
+class SeasonSquads(rosters: Map<Int, List<SeasonPlayer>>) {
+    private val rosters = rosters.mapValues { (_, roster) -> roster.toList() }
+
+    init {
+        require(this.rosters.values.all { roster -> roster.map(SeasonPlayer::id).toSet().size == roster.size })
+    }
+
+    fun roster(clubId: Int): List<SeasonPlayer> = rosters.getValue(clubId)
+
+    fun formation(clubId: Int): FormationReadiness {
+        val starters = roster(clubId).filter { it.position in 1..11 }.sortedBy(SeasonPlayer::position)
+        val issue = validateStarters(starters)
+        if (issue != null) return FormationReadiness.Invalid(issue)
+        val unavailable = starters.filter { it.absence != null }.map(SeasonPlayer::id)
+        return if (unavailable.isEmpty()) FormationReadiness.Ready else FormationReadiness.Defections(unavailable)
+    }
+
+    fun swapPositions(clubId: Int, firstId: Int, secondId: Int): FormationSwap {
+        val squad = roster(clubId)
+        val first = squad.first { it.id == firstId }
+        val second = squad.first { it.id == secondId }
+        if (first.absence != null || second.absence != null) {
+            return FormationSwap.Rejected(FormationIssue.UNAVAILABLE_SELECTION)
+        }
+        if (first.position == second.position) return FormationSwap.Accepted(this)
+        val updated = squad.map { player ->
+            when (player.id) {
+                firstId -> player.copy(position = second.position)
+                secondId -> player.copy(position = first.position)
+                else -> player
+            }
+        }
+        val issue = validateStarters(updated.filter { it.position in 1..11 }.sortedBy(SeasonPlayer::position))
+        return if (issue == null) FormationSwap.Accepted(SeasonSquads(rosters + (clubId to updated)))
+        else FormationSwap.Rejected(issue)
+    }
+
+    fun matchInput(fixture: LeagueFixture): MatchInput =
+        MatchInput(lineup(fixture.homeId), lineup(fixture.awayId), fixture.matchday - 1)
+
+    fun afterMatch(match: PlayedLeagueMatch): SeasonSquads {
+        val updated = applyIncidents(match.fixture, match.outcome)
+        val day = match.fixture.matchday
+        return if (match.progress.completedMatchdays == day) {
+            updated.mapPlayers { it.afterRound(day - 1) }
+        } else updated
+    }
+
+    internal fun resetAbsences(): SeasonSquads = mapPlayers { it.copy(absence = null, accumulatedYellows = 0) }
+
+    private fun lineup(clubId: Int): MatchLineup = MatchLineup(
+        clubId, roster(clubId).map { LineupPlayer(it.id, it.position, it.rating, it.absence == null) },
+    )
+
+    private fun mapPlayers(update: (SeasonPlayer) -> SeasonPlayer): SeasonSquads =
+        SeasonSquads(rosters.mapValues { (_, roster) -> roster.map(update) })
+
+    private fun applyIncidents(fixture: LeagueFixture, outcome: MatchOutcome): SeasonSquads {
+        val changed = mutableMapOf<Pair<Int, Int>, SeasonPlayer>()
+        val round = fixture.matchday - 1
+        fun update(teamId: Int, playerId: Int, apply: (SeasonPlayer) -> SeasonPlayer) {
+            require(fixture.involves(teamId)) { "Player incident belongs to a different fixture" }
+            val key = teamId to playerId
+            val player = changed[key] ?: roster(teamId).firstOrNull { it.id == playerId }
+            requireNotNull(player) { "Unknown player $playerId on team $teamId" }
+            changed[key] = apply(player)
+        }
+
+        outcome.bookings.forEach { booking ->
+            update(booking.teamId, booking.playerId) { player ->
+                when (booking.card) {
+                    Card.YELLOW -> player.copy(accumulatedYellows = (player.accumulatedYellows + 1) and 255)
+                    Card.DOUBLE_YELLOW -> player.copy(absence = PlayerAbsence(AbsenceCause.DOUBLE_YELLOW, round, 1))
+                    Card.RED -> player.copy(absence = PlayerAbsence(AbsenceCause.RED_CARD, round, 1))
+                }
+            }
+        }
+        outcome.injuries.forEach { injury ->
+            require(injury.roundIndex == round) { "Injury belongs to a different round" }
+            update(injury.teamId, injury.playerId) {
+                it.copy(absence = PlayerAbsence(AbsenceCause.INJURY, round, injury.duration))
+            }
+        }
+        return SeasonSquads(rosters.mapValues { (teamId, roster) ->
+            roster.map { changed[teamId to it.id] ?: it }
+        })
+    }
+
+    internal fun afterPlayoff(fixture: LeagueFixture, outcome: MatchOutcome): SeasonSquads = applyIncidents(fixture, outcome)
+
+    private fun validateStarters(starters: List<SeasonPlayer>): FormationIssue? = when {
+        starters.map(SeasonPlayer::position) != (1..11).toList() -> FormationIssue.STARTER_POSITIONS
+        !starters.first().goalkeeper -> FormationIssue.GOALKEEPER_REQUIRED
+        starters.count(SeasonPlayer::foreign) > 3 -> FormationIssue.FOREIGN_LIMIT
+        else -> null
+    }
+}
+
+enum class FormationIssue { STARTER_POSITIONS, GOALKEEPER_REQUIRED, FOREIGN_LIMIT, UNAVAILABLE_SELECTION }
+
+sealed interface FormationReadiness {
+    data object Ready : FormationReadiness
+    data class Defections(val players: List<Int>) : FormationReadiness
+    data class Invalid(val issue: FormationIssue) : FormationReadiness
+}
+
+sealed interface FormationSwap {
+    data class Accepted(val squads: SeasonSquads) : FormationSwap
+    data class Rejected(val issue: FormationIssue) : FormationSwap
+}

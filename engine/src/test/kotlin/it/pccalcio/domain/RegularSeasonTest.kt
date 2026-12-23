@@ -43,19 +43,10 @@ class RegularSeasonTest {
         assumeTrue("Set -PreferenceFixture to the output of the reference verifier", fixture != null)
         val rows = File(requireNotNull(fixture)).readLines().map { it.split('\t') }
         val (_, firstTurn, nextTurn) = rows.single { it[0] == "league" }
-        val clubs = rows.filter { it[0] == "club" }.associate { it[1].toInt() to it[2] }
-        val fixtures = rows.filter { it[0] == "fixture" }.map { (_, matchday, home, away) ->
-            LeagueFixture(matchday.toInt(), home.toInt(), away.toInt())
-        }
-        val scores = rows.filter { it[0] == "recorded-score" }.map { (_, home, away) ->
-            Score(home.toInt(), away.toInt())
-        }
-        val standings = rows.filter { it[0] == "standing" }.map {
-            val (rank, club, won, drawn, lost) = it.drop(1).map(String::toInt)
-            LeagueStanding(rank, club, won, drawn, lost, it[6].toInt(), it[7].toInt())
-        }
-        val season = RegularSeason(clubs, fixtures)
-        val saved = season.progress(scores.take(firstTurn.toInt()))
+        val captured = referenceSeason(rows)
+        val scores = captured.playedScores
+        val fixtures = captured.season.fixtures
+        val saved = captured.season.progress(scores.take(firstTurn.toInt()))
         val rules = RecordedScores(scores.drop(firstTurn.toInt()), 1234u)
         val turns = RegularSeasonTurns(1, rules)
         val opening = turns.resume(saved, 1234u) as RegularSeasonTurn.Managed
@@ -85,8 +76,44 @@ class RegularSeasonTest {
         assertEquals(1, next.progress.completedMatchdays)
         assertEquals(scores.take(9), next.progress.results(1).map { it.score })
         assertEquals(List<Score?>(9) { null }, next.progress.results(2).map { it.score })
-        assertEquals(standings, next.progress.standings())
+        assertEquals(referenceStandings(rows), next.progress.standings())
         assertNull(next.progress.results(3).first().score)
+    }
+
+    @Test
+    fun `stock manager formation and match gate agree with the recorded save and report`() {
+        val fixture = System.getProperty("pcCalcio.referenceFixture")
+        assumeTrue("Set -PreferenceFixture to the output of the reference verifier", fixture != null)
+        val rows = File(requireNotNull(fixture)).readLines().map { it.split('\t') }
+        val before = referenceSquads(rows, "before-swap")
+        val expected = referenceSquads(rows, "after-swap")
+        val afterMatch = referenceSquads(rows, "next-turn-rosters")
+        val swap = before.swapPositions(1, 15, 17) as FormationSwap.Accepted
+        assertEquals(expected.roster(1), swap.squads.roster(1))
+        assertEquals(FormationReadiness.Ready, swap.squads.formation(1))
+        assertEquals(FormationReadiness.Defections(listOf(4)), afterMatch.formation(1))
+        assertEquals(FormationSwap.Rejected(FormationIssue.UNAVAILABLE_SELECTION), afterMatch.swapPositions(1, 4, 17))
+
+        val (_, rank, capacity, ticketPrice, advertisingPrice) = rows.single { it[0] == "gate-input" }
+        val (spectators, ticketPercentage, tickets, advertisingPercentage, advertising) =
+            rows.single { it[0] == "gate-report" }.drop(1)
+        val opening = LeagueFixture(1, 16, 1)
+        val gate = MatchGateRules.calculate(opening, rank.toInt(),
+            VenuePrices(capacity.toInt(), ticketPrice.toInt(), advertisingPrice.toInt()))
+        assertEquals(MatchGate(spectators.toInt(), ticketPercentage.toInt(), tickets.toLong(),
+            advertisingPercentage.toInt(), advertising.toLong()), gate)
+    }
+
+    @Test
+    fun `formation swaps reject an outfield goalkeeper or a fourth foreign starter`() {
+        val players = (1..13).map { slot ->
+            SeasonPlayer(slot, slot, 60, goalkeeper = slot == 1, foreign = slot in 2..4 || slot == 12)
+        }
+        val squads = SeasonSquads(mapOf(0 to players))
+        assertEquals(FormationSwap.Rejected(FormationIssue.GOALKEEPER_REQUIRED), squads.swapPositions(0, 1, 13))
+        assertEquals(FormationSwap.Rejected(FormationIssue.FOREIGN_LIMIT), squads.swapPositions(0, 5, 12))
+        val replacement = squads.swapPositions(0, 2, 12) as FormationSwap.Accepted
+        assertEquals(FormationReadiness.Ready, replacement.squads.formation(0))
     }
 
     private fun LeagueFixture.matchInput(): MatchInput =

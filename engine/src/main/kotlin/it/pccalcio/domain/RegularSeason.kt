@@ -2,6 +2,9 @@ package it.pccalcio.domain
 
 data class LeagueFixture(val matchday: Int, val homeId: Int, val awayId: Int) {
     fun involves(clubId: Int): Boolean = homeId == clubId || awayId == clubId
+
+    internal fun accepts(input: MatchInput): Boolean =
+        input.home.teamId == homeId && input.away.teamId == awayId && input.roundIndex == matchday - 1
 }
 
 data class PublishedFixture(val fixture: LeagueFixture, val score: Score?)

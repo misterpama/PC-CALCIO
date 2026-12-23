@@ -59,12 +59,38 @@ score ledger has 14 matches at that turn, but **Classifica** counts just the
 first nine and **Risultati** leaves every second-round score blank. The test
 compares all 18 standings rows and the nine published first-round scores.
 
-The regular-season turn code consumes already-prepared lineups and returns
-each match outcome; it does not select CPU lineups, apply preflight, persist a
-career, resolve multiple managers, or implement playoffs. The recorded-score
-test checks scheduling and publication, not player preparation or a full
-original-season simulation. The seeded eight-match comparison still tests the
-original match routine separately.
+The stock fixture also compares the Juventus position 11/14 swap, the unavailable
+starter at the next turn, and the original Brescia match-report gate figures.
+The match gate uses the stored home-rank index, ticket price and advertising
+price. It does not update cash. In the stock Juventus away match the saved cash
+fell by 1,094,461,844.638 lire, exactly the operating expense; adding 850 million
+for television rights as in the older Python mutation does not reproduce that
+save. The visible notice and ledger line do not prove when cash is credited.
+Verify that timing before porting the weekly cash mutation.
+
+## Headless full-season differential
+
+The optional season export starts from the same **Campionato Manager**
+post-reload save, with one result already recorded, and executes the original
+result routine for all 305 remaining fixtures. Between calls it uses the
+recovered player-status mutation, not the DOS UI or a new CPU lineup policy.
+The Kotlin replay checks both lineups and availability at each fixture, every
+score and incident, every RNG handoff, the final 18-row table and each player's
+final roster/status data. It finishes with 306 results, club ID 3 as the
+outright champion and RNG `3433863275`. The restart check clears results and
+temporary player statuses while retaining roster and formation data.
+
+```powershell
+python tools\verify_manager_reference.py --reference $reference --engine-fixture "$evidence\engine-match.tsv" --season-fixture "$evidence\engine-season.tsv"
+.\gradlew.bat :engine:test "-PreferenceFixture=$evidence\engine-match.tsv" "-PseasonReferenceFixture=$evidence\engine-season.tsv"
+```
+
+The two-finalist playoff and its 5–4 penalty outcome on a draw are tested with a
+constructed tied season, based on the recovered original result branch. This
+is not an original-playoff screen replay. A tie among more than two leaders is
+reported as unresolved. The headless test does not exercise CPU lineup
+selection, a career archive, market or cash changes, multiple-manager
+handoffs, or Android navigation. These remain separate acceptance checks.
 
 ## Original Tattiche edit and reload
 
