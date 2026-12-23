@@ -6,7 +6,7 @@ data class CareerManager(val name: String, val clubId: Int) {
     }
 }
 
-data class CareerParticipant(val manager: CareerManager, val tactic: Tactic)
+data class CareerParticipant(val manager: CareerManager, val tactic: Tactic, val training: TrainingFocus = TrainingFocus())
 
 fun interface ComputerFormation {
     fun positions(squads: SeasonSquads, fixture: LeagueFixture, clubId: Int): Map<Int, Int>
@@ -32,6 +32,7 @@ sealed interface CareerTurn {
     ) : CareerTurn {
         val manager: CareerManager get() = participant.manager
         val tactic: Tactic get() = participant.tactic
+        val training: TrainingFocus get() = participant.training
         val participants: List<CareerParticipant> get() = state.participants
         val squads: SeasonSquads get() = state.squads
         val fixture: LeagueFixture get() = turn.fixture
@@ -131,10 +132,20 @@ class ManagerCareer(
         return hub
     }
 
-    fun chooseTactic(hub: CareerTurn.Hub, tactic: Tactic): CareerTurn.Hub {
+    fun openTactics(hub: CareerTurn.Hub): CareerTactics {
+        require(hub.owner === this)
+        return CareerTactics(hub, TacticEditor(hub.tactic, hub.training))
+    }
+
+    fun leaveTactics(session: CareerTactics): CareerTurn.Hub =
+        updateTactics(session.hub, session.editor.current, session.editor.training)
+
+    fun chooseTactic(hub: CareerTurn.Hub, tactic: Tactic): CareerTurn.Hub = updateTactics(hub, tactic, hub.training)
+
+    private fun updateTactics(hub: CareerTurn.Hub, tactic: Tactic, training: TrainingFocus): CareerTurn.Hub {
         require(hub.owner === this)
         val participants = hub.participants.map {
-            if (it.manager == hub.manager) it.copy(tactic = tactic) else it
+            if (it.manager == hub.manager) it.copy(tactic = tactic, training = training) else it
         }
         return rebuild(hub, hub.state.copy(participants = participants))
     }

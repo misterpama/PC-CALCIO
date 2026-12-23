@@ -1,19 +1,12 @@
 package it.pccalcio.domain
 
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
-import java.nio.ByteBuffer
-import java.nio.channels.Channels
-import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
-import java.nio.file.StandardOpenOption
-import java.util.zip.CRC32
 
 sealed interface CareerArchiveEntry {
     data object Empty : CareerArchiveEntry
@@ -46,16 +39,7 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
     fun load(slot: Int): CareerArchiveLoad {
         val target = file(slot)
         return try {
-            val data = Files.newByteChannel(target).use { channel ->
-                val size = channel.size()
-                require(size in 1..MAX_BYTES.toLong())
-                ByteArray(size.toInt()).also { bytes ->
-                    val input = DataInputStream(Channels.newInputStream(channel))
-                    input.readFully(bytes)
-                    require(input.read() == -1)
-                }
-            }
-            CareerArchiveLoad.Loaded(decode(data))
+            CareerArchiveLoad.Loaded(ArchiveFiles.read(target, MAX_BYTES).use(::decode))
         } catch (_: NoSuchFileException) {
             CareerArchiveLoad.Empty
         } catch (_: IncompatibleArchive) {
@@ -67,24 +51,11 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         }
     }
 
-    fun save(slot: Int, hub: CareerTurn.Hub, overwrite: Boolean = false): CareerArchiveWrite = synchronized(writeLock) {
+    fun save(slot: Int, hub: CareerTurn.Hub, overwrite: Boolean = false): CareerArchiveWrite = synchronized(ArchiveFiles.writeLock) {
         val target = file(slot)
         require(hub.owner === career) { "Cannot save a turn from another career engine instance" }
         if (!overwrite && !Files.notExists(target)) return@synchronized CareerArchiveWrite.CONFIRM_OVERWRITE
-        val data = encode(hub)
-        require(data.size <= MAX_BYTES)
-        Files.createDirectories(directory)
-        val temporary = Files.createTempFile(directory, ".career-", ".tmp")
-        try {
-            FileChannel.open(temporary, StandardOpenOption.WRITE).use { output ->
-                val buffer = ByteBuffer.wrap(data)
-                while (buffer.hasRemaining()) output.write(buffer)
-                output.force(true)
-            }
-            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } finally {
-            Files.deleteIfExists(temporary)
-        }
+        ArchiveFiles.replace(target, encode(hub), MAX_BYTES)
         CareerArchiveWrite.SAVED
     }
 
@@ -105,6 +76,9 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
                 output.writeUTF(participant.manager.name)
                 output.writeInt(participant.manager.clubId)
                 output.writeTactic(participant.tactic)
+                output.writeByte(participant.training.defence)
+                output.writeByte(participant.training.midfield)
+                output.writeByte(participant.training.attack)
             }
             output.writeInt(hub.turn.seed.toInt())
             val scores = hub.progress.playedScores
@@ -129,45 +103,42 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
             output.writeInt(news.size)
             news.forEach { output.writeNews(it) }
         }
-        val body = payload.toByteArray()
-        return ByteBuffer.allocate(body.size + Int.SIZE_BYTES)
-            .put(body).putInt(checksum(body, body.size)).array()
+        return payload.toByteArray()
     }
 
-    private fun decode(data: ByteArray): CareerTurn.Hub {
-        require(data.size >= 3 * Int.SIZE_BYTES) { "Truncated career archive" }
-        val size = data.size - Int.SIZE_BYTES
-        require(ByteBuffer.wrap(data, size, Int.SIZE_BYTES).int == checksum(data, size)) { "Damaged career archive" }
-        return DataInputStream(ByteArrayInputStream(data, 0, size)).use { input ->
-            require(input.readInt() == MAGIC) { "Not a career archive" }
-            val version = input.readInt()
-            if (version !in 1..FORMAT) throw IncompatibleArchive()
-            val league = input.readUTF()
-            val rules = input.readUTF()
-            if (league != career.leagueVersion || rules != career.matchRulesVersion) throw IncompatibleArchive()
-            val seed: UInt
-            val participants = if (version == 1) {
+    private fun decode(input: DataInputStream): CareerTurn.Hub {
+        require(input.readInt() == MAGIC) { "Not a career archive" }
+        val version = input.readInt()
+        if (version !in 1..FORMAT) throw IncompatibleArchive()
+        val league = input.readUTF()
+        val rules = input.readUTF()
+        if (league != career.leagueVersion || rules != career.matchRulesVersion) throw IncompatibleArchive()
+        val seed: UInt
+        val participants = if (version == 1) {
+            val manager = CareerManager(input.readUTF(), input.readInt())
+            seed = input.readInt().toUInt()
+            listOf(CareerParticipant(manager, input.readTactic()))
+        } else {
+            List(input.count(1..career.season.clubNames.size)) {
                 val manager = CareerManager(input.readUTF(), input.readInt())
-                seed = input.readInt().toUInt()
-                listOf(CareerParticipant(manager, input.readTactic()))
-            } else {
-                List(input.count(1..career.season.clubNames.size)) {
-                    CareerParticipant(CareerManager(input.readUTF(), input.readInt()), input.readTactic())
-                }.also { seed = input.readInt().toUInt() }
-            }
-            val scores = List(input.count(0..career.season.fixtures.size)) { Score(input.readInt(), input.readInt()) }
-            val rosters = career.season.clubNames.keys.sorted().associateWith {
-                List(input.count(1..MAX_ROSTER)) { input.readPlayer(version) }
-            }
-            val market = if (version == 1) null else input.readMarket(participants.map { it.manager.clubId }.toSet())
-            val cash = if (version == 1) emptyMap() else
-                List(input.count(0..participants.size)) { input.readInt() to input.readStatement() }.toMap()
-            require(cash.keys.all { club -> participants.any { it.manager.clubId == club } })
-            val news = if (version == 1) NewsFeed() else
-                NewsFeed(List(input.count(0..NewsFeed.MAX_RECORDS)) { input.readNews() })
-            require(input.read() == -1) { "Unexpected career archive data" }
-            career.restore(CareerState(participants, SeasonSquads(rosters), market, news, cash), seed, scores)
+                val tactic = input.readTactic()
+                val training = if (version < 3) TrainingFocus() else
+                    TrainingFocus(input.readUnsignedByte(), input.readUnsignedByte(), input.readUnsignedByte())
+                CareerParticipant(manager, tactic, training)
+            }.also { seed = input.readInt().toUInt() }
         }
+        val scores = List(input.count(0..career.season.fixtures.size)) { Score(input.readInt(), input.readInt()) }
+        val rosters = career.season.clubNames.keys.sorted().associateWith {
+            List(input.count(1..MAX_ROSTER)) { input.readPlayer(version) }
+        }
+        val market = if (version == 1) null else input.readMarket(participants.map { it.manager.clubId }.toSet())
+        val cash = if (version == 1) emptyMap() else
+            List(input.count(0..participants.size)) { input.readInt() to input.readStatement() }.toMap()
+        require(cash.keys.all { club -> participants.any { it.manager.clubId == club } })
+        val news = if (version == 1) NewsFeed() else
+            NewsFeed(List(input.count(0..NewsFeed.MAX_RECORDS)) { input.readNews() })
+        require(input.read() == -1) { "Unexpected career archive data" }
+        return career.restore(CareerState(participants, SeasonSquads(rosters), market, news, cash), seed, scores)
     }
 
     private fun DataInputStream.count(range: IntRange): Int = readInt().also { require(it in range) }
@@ -305,15 +276,12 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
 
     private fun DataInputStream.readNullableInt(): Int? = if (readBoolean()) readInt() else null
 
-    private fun checksum(data: ByteArray, size: Int): Int = CRC32().apply { update(data, 0, size) }.value.toInt()
-
     private class IncompatibleArchive : IOException()
 
     private companion object {
         const val MAGIC = 0x50434341
-        const val FORMAT = 2
+        const val FORMAT = 3
         const val MAX_BYTES = 1_048_576
         const val MAX_ROSTER = 128
-        val writeLock = Any()
     }
 }

@@ -108,20 +108,34 @@ class CareerArchiveTest {
     }
 
     @Test
-    fun `version one archives load with a single manager and no finance state`() {
+    fun `legacy career archives reopen with their saved tactic and default training`() {
         val directory = folder.newFolder().toPath()
-        val payload = ByteArrayOutputStream()
         val career = ManagerCareer(league, "test-v1", neutralFormation)
+        val archive = CareerArchive(directory, career)
+        for (version in 1..2) {
+            Files.write(directory.resolve("career-$version.pcc"), legacyPayload(version))
+            val loaded = (archive.load(version) as CareerArchiveLoad.Loaded).hub
+            assertEquals(listOf(CareerParticipant(manager, customTactic)), loaded.participants)
+            assertEquals(42u, loaded.turn.seed)
+            assertEquals(squads.roster(0), loaded.squads.roster(0))
+            assertEquals(null, loaded.finance)
+        }
+    }
+
+    private fun legacyPayload(version: Int): ByteArray {
+        val payload = ByteArrayOutputStream()
         DataOutputStream(payload).use { output ->
             output.writeInt(0x50434341)
-            output.writeInt(1)
+            output.writeInt(version)
             output.writeUTF("test-v1")
             output.writeUTF(OriginalMatchRules.version)
+            if (version == 2) output.writeInt(1)
             output.writeUTF(manager.name)
             output.writeInt(manager.clubId)
-            output.writeInt(42)
+            if (version == 1) output.writeInt(42)
             output.writeUTF(customTactic.name)
             customTactic.matrix.words().forEach(output::writeByte)
+            if (version == 2) output.writeInt(42)
             output.writeInt(0)
             repeat(2) { club ->
                 output.writeInt(squads.roster(club).size)
@@ -133,17 +147,18 @@ class CareerArchiveTest {
                     output.writeBoolean(player.foreign)
                     output.writeByte(0)
                     output.writeByte(0)
+                    if (version == 2) repeat(3) { output.writeBoolean(false) }
                 }
+            }
+            if (version == 2) {
+                output.writeBoolean(false)
+                output.writeInt(0)
+                output.writeInt(0)
             }
             val checksum = CRC32().apply { update(payload.toByteArray()) }.value
             output.writeInt(checksum.toInt())
         }
-        Files.write(directory.resolve("career-4.pcc"), payload.toByteArray())
-        val loaded = (CareerArchive(directory, career).load(4) as CareerArchiveLoad.Loaded).hub
-        assertEquals(listOf(CareerParticipant(manager, customTactic)), loaded.participants)
-        assertEquals(42u, loaded.turn.seed)
-        assertEquals(squads.roster(0), loaded.squads.roster(0))
-        assertEquals(null, loaded.finance)
+        return payload.toByteArray()
     }
 
     @Test

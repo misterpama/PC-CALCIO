@@ -101,8 +101,8 @@ The headless engine stores ten explicit championship slots. The native format
 is versioned independently from the league inputs and match rules; it is not a
 DOS `.LIGA` importer. Each record retains the managed turn's scores, seed,
 rosters, positions, player statuses, manager profiles and each active tactic.
-Version 2 also preserves the market, finance statements, and news; it still
-loads version 1 saves. An occupied slot
+Version 2 added market, finance statements, and news. Version 3 adds each
+manager's training focus and still loads versions 1 and 2. An occupied slot
 requires explicit overwrite, saves replace the file atomically, and loading a
 missing, damaged or incompatible slot does not modify it. Starting a new
 career never reads an archive.
@@ -172,8 +172,14 @@ python tools\verify_manager_tactics.py --reference $reference --evidence $eviden
 The tactics verifier pins both tactic files and the three post-edit
 career saves. It checks all matrix words, the owner and name, the
 training values, and unchanged scheduled results. The Kotlin test
-compares the editor's matrix transitions. It does not test an Android
-screen or Android save/load.
+compares the editor's matrix and training transitions through fresh
+career and tactic archive instances. The native tactic archive is
+separate from championship slots, retains the saving manager and time,
+and prompts before replacing an entry with the same name. Loading a tactic
+changes its name and matrix, not the current manager's training. **Annulla**
+restores the editor's entry matrix without rolling back training or prior
+explicit archive writes. Neither archive imports the DOS file format.
+This tests neither Android dialogs nor a training effect on results.
 
 ## Android acceptance
 

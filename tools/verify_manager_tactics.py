@@ -65,7 +65,7 @@ def verify(reference, evidence, output=None):
     if output is not None:
         with output.open("w", encoding="ascii", newline="\n") as destination:
             for label, matrix in matrices.items():
-                print(label, *matrix, sep="\t", file=destination)
+                print(label, *matrix, *training[label], sep="\t", file=destination)
 
     print("Stock DOS: defence and attack edits match both archives; Annulla restores the matrix but not training.")
 

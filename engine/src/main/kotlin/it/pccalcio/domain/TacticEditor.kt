@@ -55,8 +55,10 @@ data class TacticEditor private constructor(
     val current: Tactic,
     val selectedStarter: Int?,
     val phase: TacticalPhase,
+    val training: TrainingFocus,
 ) {
-    constructor(tactic: Tactic) : this(tactic, tactic, null, TacticalPhase.DEFENCE)
+    constructor(tactic: Tactic, training: TrainingFocus = TrainingFocus()) :
+        this(tactic, tactic, null, TacticalPhase.DEFENCE, training)
 
     fun selectStarter(starter: Int): TacticEditor {
         require(starter in 1..11)
@@ -74,9 +76,17 @@ data class TacticEditor private constructor(
 
     fun choosePreset(tactic: Tactic): TacticEditor = copy(current = tactic, selectedStarter = null)
 
+    fun adjustTraining(area: TrainingArea, direction: Int): TacticEditor = copy(training = training.adjust(area, direction))
+
     fun confirmCancelChanges(): TacticEditor = copy(current = entry, selectedStarter = null)
 
     fun archive(managerName: String): ArchivedTactic = ArchivedTactic(current, managerName)
 
     fun load(archive: ArchivedTactic): TacticEditor = copy(current = archive.tactic, selectedStarter = null)
+}
+
+class CareerTactics internal constructor(internal val hub: CareerTurn.Hub, val editor: TacticEditor) {
+    fun edit(change: TacticEditor.() -> TacticEditor): CareerTactics = CareerTactics(hub, editor.change())
+
+    fun draftForArchive(): ArchivedTactic = editor.archive(hub.manager.name)
 }
