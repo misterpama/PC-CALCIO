@@ -79,6 +79,24 @@ class RegularSeasonTest {
         assertEquals(referenceStandings(rows), next.progress.standings())
         assertNull(next.progress.results(3).first().score)
 
+        val ranks = rows.filter { it.first() == "standing-ranks" }.associate { (_, club, rank, previous) ->
+            club.toInt() to (rank.toInt() to previous.toInt())
+        }
+        assertEquals(18, ranks.size)
+        val table = CareerStandings(next.progress, 1, ranks.mapValues { it.value.second })
+        assertEquals(0, table.leaderClubId)
+        assertEquals(1, table.rows.single { it.managed }.standing.clubId)
+        assertEquals(
+            listOf(
+                StandingMovement.UNCHANGED, StandingMovement.UP, StandingMovement.UP, StandingMovement.UNCHANGED,
+                StandingMovement.UP, StandingMovement.UP, StandingMovement.DOWN, StandingMovement.UP, StandingMovement.UP,
+                StandingMovement.UP, StandingMovement.DOWN, StandingMovement.UP, StandingMovement.DOWN, StandingMovement.UP,
+                StandingMovement.DOWN, StandingMovement.DOWN, StandingMovement.UP, StandingMovement.DOWN,
+            ),
+            table.rows.map { it.movement },
+        )
+        assertEquals(ranks.mapValues { it.value.first }, table.rows.associate { it.standing.clubId to it.standing.rank - 1 })
+
         val results = CareerResults(next.progress, 1, next.fixture.matchday)
         assertEquals(2, results.matchday)
         assertEquals(next.fixture, results.rows().single { it.managed }.fixture)
@@ -87,7 +105,28 @@ class RegularSeasonTest {
         assertEquals(1, previous.move(Adjustment.DECREASE).matchday)
         assertEquals(listOf(15, 16, 14, 0, 5, 4, 6, 2, 7), previous.rows().map { it.fixture.homeId })
         assertEquals(CareerResultRow(LeagueFixture(1, 16, 1), Score(3, 3), true), previous.rows().single { it.managed })
-        assertEquals(3, results.move(Adjustment.INCREASE).matchday)
+        val future = results.move(Adjustment.INCREASE)
+        assertEquals(3, future.matchday)
+        assertEquals(List<Score?>(9) { null }, future.rows().map { it.score })
+        val last = (4..34).fold(future) { page, _ -> page.move(Adjustment.INCREASE) }
+        assertEquals(34, last.matchday)
+        assertEquals(false, last.canGoForward)
+        assertEquals(34, last.move(Adjustment.INCREASE).matchday)
+    }
+
+    @Test
+    fun `standings movement compares the two most recent published tables, never the active round`() {
+        val season = RegularSeason(mapOf(0 to "A", 1 to "B", 2 to "C", 3 to "D"),
+            (1..3).flatMap { day -> listOf(LeagueFixture(day, 0, 1), LeagueFixture(day, 2, 3)) })
+        val scores = listOf(Score(1, 0), Score(0, 0), Score(0, 3), Score(0, 0), Score(9, 0))
+        val opening = mapOf(0 to 3, 1 to 0, 2 to 1, 3 to 2)
+        val unpublished = CareerStandings(season.progress(scores.take(1)), 0, opening)
+        assertEquals(emptyList<CareerStandingRow>(), unpublished.rows)
+        val published = CareerStandings(season.progress(scores), 0, opening)
+        assertEquals(1, published.leaderClubId)
+        assertEquals(listOf(1, 0, 2, 3), published.rows.map { it.standing.clubId })
+        assertEquals(listOf(StandingMovement.UP, StandingMovement.DOWN, StandingMovement.DOWN, StandingMovement.DOWN),
+            published.rows.map { it.movement })
     }
 
     @Test

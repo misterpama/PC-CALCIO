@@ -95,9 +95,13 @@ class CareerArchiveTest {
             }
         })
         val first = career.play(career.start(manager, 40u, squads, initialTactic)) as CareerPlay.Report
-        val second = career.continueAfter(first) as CareerTurn.Hub
         val flow = flow(career, dir)
-        val hub = flow.showHub(second)
+        val arrival = flow.continueAfter(first) as ManagerFlow.DefectionsNotice
+        assertEquals(LeagueFixture(2, 1, 0), arrival.turn.fixture)
+        assertEquals(listOf(2), arrival.players)
+        assertEquals(41u, arrival.turn.turn.seed)
+        val hub = arrival.acknowledge()
+        assertEquals(1, simulations)
         val save = hub.openSaveArchive()
         val request = save.requestSave(0)
         val emptyListing = request.cancel()

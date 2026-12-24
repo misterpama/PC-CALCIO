@@ -12,6 +12,22 @@ class ManagerFlow(private val opening: CareerOpening, directory: Path) {
         return Hub(hub)
     }
 
+    fun continueAfter(report: CareerPlay.Report): Arrival = when (val next = opening.career.continueAfter(report)) {
+        is CareerTurn.Hub -> {
+            val players = defections(next)
+            if (players.isEmpty()) Hub(next) else DefectionsNotice(next, players)
+        }
+        is CareerTurn.Finished -> SeasonEnded(next)
+    }
+
+    sealed interface Arrival
+
+    class SeasonEnded internal constructor(val turn: CareerTurn.Finished) : Arrival
+
+    inner class DefectionsNotice internal constructor(val turn: CareerTurn.Hub, val players: List<Int>) : Arrival {
+        fun acknowledge(): Hub = Hub(turn)
+    }
+
     inner class MainMenu internal constructor() {
         fun enterManager(): Setup = Setup(opening.setup())
     }
@@ -23,7 +39,7 @@ class ManagerFlow(private val opening: CareerOpening, directory: Path) {
         fun returnToMainMenu(): MainMenu = mainMenu()
     }
 
-    inner class Hub internal constructor(val turn: CareerTurn.Hub, val restoredDefections: List<Int> = emptyList()) {
+    inner class Hub internal constructor(val turn: CareerTurn.Hub, val restoredDefections: List<Int> = emptyList()) : Arrival {
         fun openSaveArchive(): SaveArchive = SaveArchive(this)
         fun requestExit(): ExitConfirmation = ExitConfirmation(this)
     }
@@ -66,11 +82,11 @@ class ManagerFlow(private val opening: CareerOpening, directory: Path) {
     }
 
     inner class LoadAcknowledgement internal constructor(private val restored: CareerTurn.Hub) : LoadStep {
-        fun acknowledge(): Hub {
-            val warning = restored.squads.formation(restored.manager.clubId) as? FormationReadiness.Defections
-            return Hub(restored, warning?.players.orEmpty())
-        }
+        fun acknowledge(): Hub = Hub(restored, defections(restored))
     }
+
+    private fun defections(hub: CareerTurn.Hub): List<Int> =
+        (hub.squads.formation(hub.manager.clubId) as? FormationReadiness.Defections)?.players.orEmpty()
 
     sealed interface SaveStep
 

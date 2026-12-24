@@ -47,6 +47,15 @@ sealed interface CareerTurn {
         val standingsAvailable: Boolean get() = progress.completedMatchdays > 0
         val canPassToOpponent: Boolean
             get() = fixture.awayId == manager.clubId && fixture.homeId in state.managedClubs
+        fun standings(): CareerStandings {
+            val openingRanks = buildMap {
+                state.market?.accounts?.forEach { (club, account) ->
+                    account.openingRankIndex?.let { put(club, it) }
+                }
+            }
+            return CareerStandings(progress, manager.clubId, openingRanks)
+        }
+
         fun results(): CareerResults = CareerResults(progress, manager.clubId, fixture.matchday)
         fun news(category: NewsCategory): List<CareerNews> = state.news.view(category)
     }

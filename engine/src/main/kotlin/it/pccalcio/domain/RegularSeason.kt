@@ -70,12 +70,15 @@ class SeasonProgress internal constructor(internal val season: RegularSeason, sc
 
     fun standings(): List<LeagueStanding> = standingsFor(season.clubNames.keys)
 
+    internal fun previousStandings(): List<LeagueStanding> =
+        standingsFor(season.clubNames.keys, (completedMatchdays - 1).coerceAtLeast(0))
+
     internal fun headToHeadStandings(clubs: Set<Int>): List<LeagueStanding> = standingsFor(clubs)
 
-    private fun standingsFor(clubs: Set<Int>): List<LeagueStanding> {
-        if (completedMatchdays == 0) return emptyList()
+    private fun standingsFor(clubs: Set<Int>, publishedDays: Int = completedMatchdays): List<LeagueStanding> {
+        if (publishedDays == 0) return emptyList()
         val statistics = clubs.associateWith { StandingTotals(it) }
-        val publishedCount = completedMatchdays * season.fixturesPerDay
+        val publishedCount = publishedDays * season.fixturesPerDay
         for (index in 0 until publishedCount) {
             val fixture = season.fixtures[index]
             if (fixture.homeId !in clubs || fixture.awayId !in clubs) continue

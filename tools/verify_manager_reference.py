@@ -104,6 +104,9 @@ def write_engine_fixture(path, state, results, before, changed, after, published
         row("league", first_turn, next_turn)
         write_schedule(row, after)
         write_standings(row, published_table)
+        for club in after["teams"][:18]:
+            ranks = club["fixed"]["word_fields"]
+            row("standing-ranks", club["team_id"], ranks["team_0x12"], ranks["team_0x160"])
         write_squads(row, "before-swap", before)
         write_squads(row, "after-swap", changed)
         write_squads(row, "next-turn-rosters", after)

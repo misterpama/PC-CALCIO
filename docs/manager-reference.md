@@ -58,6 +58,10 @@ and then steps the intervening computer fixtures until Juventus–Bari. The save
 score ledger has 14 matches at that turn, but **Classifica** counts just the
 first nine and **Risultati** leaves every second-round score blank. The test
 compares all 18 standings rows and the nine published first-round scores.
+The movement arrows for those 18 rows compare the saved prior rank to the
+first published table, with Milan leading and Juventus highlighted. A
+constructed later-round test verifies that the preceding published table
+is used and that partial rounds never affect the arrows.
 
 The stock fixture also compares the Juventus position 11/14 swap, the unavailable
 starter at the next turn, and the original Brescia match-report gate figures.
@@ -122,7 +126,12 @@ previous setup or hub intact; leaving and reentering Manager opens blank setup.
 Formation preflight presents a decision without simulating the match. The
 managed result produces a report with the actual lineups, outcome and gate
 when venue data is provided. Only continuing from that report steps the
-computer fixtures and opens the next managed turn. Match finance drafts are
+computer fixtures and opens the next managed turn. The headless flow gives
+an explicit lineup-defection acknowledgement when the next managed XI has
+absences. Acknowledging it does not play a match or skip the later Gioca
+preflight. The original trace displays the TV award notice before that
+warning when an award is due; automatic TV awards are still an open
+finance behavior. Match finance drafts are
 not stored by a pre-match save, as observed in the original. The archive is
 not wired to Android dialogs yet.
 
@@ -212,8 +221,9 @@ separate.
 
 The headless **Risultati** projection browses matchdays, orders rows by
 home club and highlights the active manager's match. Only published rounds
-show scores. The current and previous matchday views are compared; the
-original forward-arrow behavior at the newest page is not yet verified.
+show scores. The current and previous matchday views are compared.
+The navigation handler at `0x16065` also allows browsing future rounds
+without scores, stopping at round 1 and round 34 in either direction.
 
 ## Original Tattiche edit and reload
 
