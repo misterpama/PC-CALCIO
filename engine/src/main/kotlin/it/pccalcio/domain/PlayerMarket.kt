@@ -105,12 +105,12 @@ class PlayerMarket internal constructor(
         return withSlot(slot, listing.copy(askingPrice = updated))
     }
 
-    internal fun nextSeason(standings: List<LeagueStanding>): PlayerMarket = PlayerMarket(
+    internal fun nextSeason(standings: List<FinalStanding>, opening: OpeningMarket): PlayerMarket = PlayerMarket(
         accounts + standings.associate { row ->
-            row.clubId to accounts.getValue(row.clubId).copy(openingRankIndex = row.rank - 1,
+            row.league.clubId to accounts.getValue(row.league.clubId).copy(openingRankIndex = row.rank - 1,
                 televisionAwards = 0, lastTelevisedMatchday = null)
         },
-        managedClubs,
+        managedClubs, emptyMap(), opening.slots,
     )
 
     fun purchase(

@@ -14,12 +14,22 @@ class ManagerFlow(private val opening: CareerOpening, directory: Path) {
 
     fun continueAfter(report: CareerPlay.Report): Arrival = when (val next = opening.career.continueAfter(report)) {
         is CareerTurn.Hub -> arrive(next)
-        is CareerTurn.Finished -> SeasonEnded(next)
+        is CareerTurn.Finished -> showFinale(next)
+    }
+
+    fun showFinale(finished: CareerTurn.Finished): Arrival = when (val finale = opening.career.beginFinale(finished)) {
+        is FinaleArrival.Managed -> arrive(finale.hub)
+        is FinaleArrival.Ended -> FinalMenu(finale.champion, finale.state)
     }
 
     fun continueAfter(handoff: CareerPlay.Handoff): Arrival {
         require(handoff.hub.owner === opening.career)
         return arrive(handoff.hub)
+    }
+
+    fun showPlayoffResult(play: CareerPlay.PlayoffResult): PlayoffNotice {
+        require(play.owner === opening.career)
+        return PlayoffNotice(play)
     }
 
     private fun arrive(hub: CareerTurn.Hub): Arrival =
@@ -32,7 +42,30 @@ class ManagerFlow(private val opening: CareerOpening, directory: Path) {
 
     sealed interface Arrival
 
-    class SeasonEnded internal constructor(val turn: CareerTurn.Finished) : Arrival
+    inner class PlayoffNotice internal constructor(private val play: CareerPlay.PlayoffResult) : Arrival {
+        val championClub: Int get() = play.champion.clubId
+        val penalties: Score? get() = play.report.penalties
+        fun acknowledge(): PlayoffMatchReport = PlayoffMatchReport(play)
+    }
+
+    inner class PlayoffMatchReport internal constructor(private val play: CareerPlay.PlayoffResult) : Arrival {
+        val report: PlayoffReport get() = play.report
+        fun continueToFinalMenu(): FinalMenu = FinalMenu(play.champion, play.state)
+    }
+
+    inner class FinalMenu internal constructor(val champion: SeasonFinale.Champion, private val state: CareerState) : Arrival {
+        fun openFinalStandings(): FinalStandings = FinalStandings(this)
+        fun returnToMainMenu(): MainMenu = mainMenu()
+        fun startNextSeason(): Arrival = when (val next = opening.career.startNextSeason(state, champion)) {
+            is CareerTurn.Hub -> arrive(next)
+            is CareerTurn.Finished -> error("The new season must have a managed fixture")
+        }
+    }
+
+    class FinalStandings internal constructor(private val menu: FinalMenu) {
+        val rows: List<FinalStanding> = menu.champion.finalStandings()
+        fun returnToFinalMenu(): FinalMenu = menu
+    }
 
     inner class TelevisionNotice internal constructor(val turn: CareerTurn.Hub) : Arrival {
         val amount: Long get() = TelevisionRights.REVENUE

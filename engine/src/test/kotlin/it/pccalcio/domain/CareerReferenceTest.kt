@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -164,6 +165,107 @@ class CareerReferenceTest {
         assertEquals(34, played)
         assertEquals(306, finished.progress.playedScores.size)
         assertEquals(18, finished.progress.standings().size)
+    }
+
+    @Test
+    fun `next season reproduces the original rollover and can be reloaded before the second manager arrives`() {
+        val evidence = loadEvidence()
+        val season = evidence.season
+        val squads = postPurchase(evidence).first.addInjury(1, 0, PlayerAbsence(AbsenceCause.INJURY, 33, 7))
+        val endedSquads = SeasonSquads((squads.clubIds + WORLD_XI_CLUB).associateWith { club ->
+            squads.roster(club).map { if (club in setOf(1, WORLD_XI_CLUB)) it.copy(accumulatedYellows = 4) else it }
+        })
+        val clubs = evidence.openingClubs()
+        val participants = listOf(1, 12).map { club ->
+            CareerParticipant(CareerManager("Manager $club", club), tactic("Custom $club"), TrainingFocus(12, 24, 39))
+        }
+        val managers = participants.map { it.manager.clubId }.toSet()
+        val rules = object : MatchRules {
+            override val version = "rollover-reference"
+            override fun simulate(match: MatchInput, seed: UInt) =
+                MatchOutcome(Score(0, 0), emptyList(), emptyList(), emptyList(), seed)
+        }
+        fun newCareer() = ManagerCareer(season, "rollover-reference", ComputerFormation { _, _, _ -> emptyMap() }, rules)
+        val career = newCareer()
+        val account = ClubFinance(8e9, 25_202_538_155.361614, 800e6, 4, VenuePrices(50_000, 30_000, 2_000_000),
+            winBonus = 50e6, drawBonus = 25e6, purchased = 75_000_000, sold = 50_000_000,
+            openingRankIndex = 3, priorCash = 6e9, televisionAwards = 3, lastTelevisedMatchday = 33)
+        val statements = managers.associateWith {
+            WeeklyCash(account.copy(credit = 1e9), account, 100L, 200L, 300.0, 400.0, 1e9 * 12 / 5200, 200e6)
+        }
+        val accounts = clubs.mapValues { (club, opening) -> if (club in managers) account else opening.finance }
+        val oldListing = MarketListing(1, 0, 2_000_000_000, 34, MarketOffer(12, 1_000_000_000))
+        val oldMarket = PlayerMarket(accounts, managers, mapOf(1 to 34), mapOf(19 to oldListing))
+        val oldNews = NewsFeed(listOf(CareerNews(NewsCategory.INJURIES, 34, 1, "Previous season")))
+        val state = CareerState(participants, endedSquads, oldMarket, oldNews, statements)
+        val progress = season.progress(season.fixtures.map { fixture ->
+            when (1) {
+                fixture.homeId -> Score(1, 0)
+                fixture.awayId -> Score(0, 1)
+                else -> Score(0, 0)
+            }
+        })
+        val complete = RegularSeasonTurn.Complete(progress, 2u)
+        val directory = folder.newFolder().toPath()
+        val flow = ManagerFlow(CareerOpening(career, squads, clubs), directory)
+        val menu = flow.showFinale(CareerTurn.Finished(state, complete, career)) as ManagerFlow.FinalMenu
+        assertEquals(1, menu.champion.clubId)
+        assertEquals(102, menu.openFinalStandings().rows.first().points)
+        val returned = menu.returnToMainMenu().enterManager()
+        assertFalse(returned.registration.canContinue)
+        assertEquals(List(10) { CareerArchiveEntry.Empty }, returned.openLoadArchive().entries())
+
+        val next = (menu.startNextSeason() as ManagerFlow.Hub).turn
+        assertEquals(LeagueFixture(1, 16, 1), next.fixture)
+        assertEquals(listOf(Score(0, 0)), next.progress.playedScores)
+        assertFalse(next.standingsAvailable)
+        assertEquals(3944212119u, next.turn.seed)
+        assertEquals(participants, next.participants)
+        for (club in squads.clubIds + WORLD_XI_CLUB) {
+            assertEquals(endedSquads.roster(club).map { it.copy(absence = null, accumulatedYellows = 0) },
+                next.squads.roster(club))
+        }
+        val market = requireNotNull(next.state.market)
+        assertEquals(emptyMap<Int, Int>(), market.negotiatedOn)
+        assertEquals(mapOf(
+            0 to MarketListing(0, 22, 10_588_000_000, 1),
+            1 to MarketListing(5, 16, 2_588_000_000, 1),
+            2 to MarketListing(7, 3, 1_294_000_000, 1),
+            3 to MarketListing(11, 8, 800_000_000, 1),
+            4 to MarketListing(14, 8, 1_411_000_000, 1),
+            10 to MarketListing(WORLD_XI_CLUB, 20, 7_058_000_000, 1),
+        ), market.slots)
+        assertEquals(emptyList<CareerNews>(), next.news(NewsCategory.INJURIES))
+        val news = next.news(NewsCategory.MARKET)
+        assertEquals(listOf(0, 5, WORLD_XI_CLUB), news.map(CareerNews::clubId))
+        assertEquals(listOf(10_588_000_000, 2_588_000_000, 7_058_000_000), news.map(CareerNews::amount))
+        assertTrue(news.all { it.matchday == 1 && it.marketAction == MarketNewsAction.LISTED })
+        val renewed = account.copy(openingRankIndex = 0, televisionAwards = 0, lastTelevisedMatchday = null)
+        assertEquals(renewed, next.finance?.copy(cash = account.cash))
+        assertEquals(5_772_692_307.692307, requireNotNull(next.finance).cash, 0.000002)
+        assertEquals(account.cash, market.accounts.getValue(12).cash, 0.0)
+        assertNull(next.weeklyCash)
+
+        val save = flow.showHub(next).openSaveArchive().requestSave(8).confirm() as ManagerFlow.SaveArchive
+        assertEquals(CareerArchiveEntry.Saved(participants.first().manager, 1), save.entries()[8])
+        val restarted = newCareer()
+        val freshFlow = ManagerFlow(CareerOpening(restarted, squads, clubs), directory)
+        val load = freshFlow.mainMenu().enterManager().openLoadArchive().select(8).requestLoad().confirm()
+            as ManagerFlow.LoadAcknowledgement
+        val restored = load.acknowledge().turn
+        assertEquals(next.progress.playedScores, restored.progress.playedScores)
+        assertEquals(next.turn.seed, restored.turn.seed)
+        assertEquals(next.participants, restored.participants)
+        assertEquals(market.accounts, restored.state.market?.accounts)
+        assertEquals(market.slots, restored.state.market?.slots)
+        assertEquals(next.state.news.records, restored.state.news.records)
+        assertEquals(next.squads.worldXi, restored.squads.worldXi)
+        assertEquals(next.squads.roster(1), restored.squads.roster(1))
+
+        val second = freshFlow.continueAfter(restarted.play(restored) as CareerPlay.Report) as ManagerFlow.Hub
+        assertEquals(LeagueFixture(1, 7, 12), second.turn.fixture)
+        assertEquals(5_772_692_307.692307, requireNotNull(second.turn.finance).cash, 0.000002)
+        assertNull(second.turn.weeklyCash)
     }
 
     @Test

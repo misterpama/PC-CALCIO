@@ -7,12 +7,25 @@ sealed interface SeasonFinale {
         val playoff: PlayoffReport?,
         val nextSeed: UInt,
     ) : SeasonFinale {
+        fun finalStandings(): List<FinalStanding> {
+            val regular = regularSeason.standings()
+            return if (playoff == null) regular.map { FinalStanding(it.rank, it, it.played, it.points) } else
+                regular.sortedByDescending { it.clubId == clubId }.mapIndexed { index, row ->
+                    // The DOS final screen adjusts P and PG without changing W/D/L or goals.
+                    val delta = if (row.clubId == clubId) 1 else -1
+                    FinalStanding(index + 1, row, row.played + delta, row.points + 3 * delta)
+                }
+        }
+
         fun startNextSeason(squads: SeasonSquads): NextSeason =
             NextSeason(regularSeason.season.progress(), squads.resetAbsences(), nextSeed)
     }
 
     class Playoff internal constructor(val fixture: LeagueFixture, private val completed: RegularSeasonTurn.Complete) :
         SeasonFinale {
+        internal val progress: SeasonProgress get() = completed.progress
+        internal val seed: UInt get() = completed.seed
+
         internal fun play(squads: SeasonSquads, matchRules: MatchRules): Champion {
             val outcome = matchRules.simulate(squads.matchInput(fixture), completed.seed)
             val penaltyScore = if (outcome.score.home == outcome.score.away) Score(5, 4) else null
@@ -22,6 +35,8 @@ sealed interface SeasonFinale {
         }
     }
 }
+
+data class FinalStanding(val rank: Int, val league: LeagueStanding, val played: Int, val points: Int)
 
 class PlayoffReport internal constructor(
     val fixture: LeagueFixture,

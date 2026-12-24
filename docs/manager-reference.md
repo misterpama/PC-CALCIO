@@ -100,12 +100,32 @@ The playoff uses a mini-table containing only matches among the clubs tied
 on points. It takes the highest two on head-to-head points, goal difference,
 goals for, and club name, in that order. A constructed three-leader case runs
 through the recovered DOS selection routine and compares the same fixture in
-Kotlin. Career continuation prepares the CPU finalist and uses the same
-match rules as the regular season. The 5–4 penalty outcome on a drawn
-playoff is also tested. These are
-not original-playoff screen replays. The headless season uses recorded player positions
-instead of a CPU lineup selection policy. It does not exercise market or cash
-changes, multiple-manager handoffs, or Android navigation.
+Kotlin. The Manager playoff controller (`0x210ba`) prepares computer finalists,
+opens the managed turns away first when both finalists are human, and skips
+the managed report when both finalists are CPU. A managed playoff shows the
+title notice (or 5–4 penalties for a draw, from `0x1fe81`) and the report before
+the final menu. The playoff remains outside the regular results ledger.
+**Classifica** returns to the final menu; **Menu principale** exits without
+starting another season or writing a save. The final table preserves the DOS
+display quirk from `0xdf00`: after a playoff the champion displays 35 games
+and three extra points, while the other clubs display 33 games and three
+fewer points. Win/draw/loss and goal totals stay those of the regular season.
+
+**Prossima stagione** runs `0x16d74(1)` and `0x1b7e3`. A controlled DOS
+invocation on the post-transfer rosters confirms that the calendar scores,
+temporary player statuses, TV history, news and old market listings reset.
+Manager registration, tactics, training, rosters (including World XI),
+finances and the final rank used at the next opening carry over. The rebuilt
+market consumes the continuation seed: with seed `2` and managed clubs
+`1` and `12`, it places five CPU listings in slots `0`–`4`, a World XI
+listing in slot `10`, emits three listing notices, and leaves seed
+`3944212119`. The first hub for each manager rebuilds cash from the last
+prior balance, transfer ledgers, interest and installment, without the prior
+match's gate, bonus or TV income (`0xc9af`, round argument `-1`). The test
+matches the DOS value `5772692307.692307` and saves at the first reopened hub,
+then loads into a fresh engine and verifies the second manager's cash on arrival.
+These checks use original-code invocations and headless flow tests, not
+Android navigation or a visual replay of the DOS finale.
 
 ## Local career archive
 
@@ -120,6 +140,10 @@ Version 7 retains valuations, league listings, their best pending bids,
 and market event types. Version 8 also retains the World XI player pool.
 Version 9 retains physical market slots, television award history, and whether
 the match settlement is still awaiting the next hub's cash reconciliation.
+Version 10 distinguishes a prior-season settlement waiting for its manager's
+first new-season hub from a current statement. A managed pending playoff can
+also be saved and reopened, with finalists derived from the completed league
+scores rather than recording a 307th regular result.
 Older versions can still be read
 by engines with the inputs they need. An occupied slot
 requires explicit overwrite, saves replace the file atomically, and loading a
@@ -136,8 +160,7 @@ computer fixtures and opens the next managed turn. The headless flow gives
 an explicit lineup-defection acknowledgement when the next managed XI has
 absences. Acknowledging it does not play a match or skip the later Gioca
 preflight. The original trace displays the TV award notice before that
-warning when an award is due; automatic TV awards are still an open
-finance behavior. Match finance drafts are
+warning when an award is due. Match finance drafts are
 not stored by a pre-match save, as observed in the original. The archive is
 not wired to Android dialogs yet.
 

@@ -150,10 +150,14 @@ data class WeeklyCash(
     val installment: Double,
     val televisionRevenue: Long = 0,
     internal val reconcileTelevisionOnArrival: Boolean = false,
+    internal val previousSeason: Boolean = false,
 ) {
     // The next hub rebuilds the previous week's balance without its broadcast credit.
     internal fun reconcile(account: ClubFinance): WeeklyCash =
         copy(current = account.copy(cash = account.cash - televisionRevenue), reconcileTelevisionOnArrival = false)
+
+    internal fun openSeason(account: ClubFinance): ClubFinance =
+        account.copy(cash = (account.priorCash + account.sold) - (account.purchased + interest + installment))
 }
 
 internal object TelevisionRights {

@@ -54,15 +54,12 @@ class CareerOpening(
             CareerParticipant(manager, club.tactic, club.training)
         }
         val managedClubs = managers.map(CareerManager::clubId).toSet()
-        val draw = initialListings?.let { OpeningMarket(it.filterNot { listing -> listing.sellingClub in managedClubs }, seed) }
+        val draw = initialListings?.let {
+            OpeningMarket.recorded(it.filterNot { listing -> listing.sellingClub in managedClubs }, seed)
+        }
             ?: OpeningMarket.generate(squads, managedClubs, seed)
-        val market = PlayerMarket(clubs.mapValues { it.value.finance }, managedClubs, listings = draw.listings)
-        val news = draw.listings.filter { it.sellingClub == WORLD_XI_CLUB || it.askingPrice > NewsFeed.NEWS_VALUATION }
-            .fold(NewsFeed()) { feed, listing ->
-                val player = squads.roster(listing.sellingClub).first { it.id == listing.playerId }
-                feed.listing(1, listing, player, MarketNewsAction.LISTED)
-            }
-        return career.start(CareerState(participants, squads, market, news), draw.nextSeed)
+        val market = PlayerMarket(clubs.mapValues { it.value.finance }, managedClubs, emptyMap(), draw.slots)
+        return career.start(CareerState(participants, squads, market, draw.news(squads)), draw.nextSeed)
     }
 
     companion object {

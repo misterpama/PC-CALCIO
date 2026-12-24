@@ -141,7 +141,6 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         val market = if (version == 1) null else input.readMarket(participants.map { it.manager.clubId }.toSet(), version)
         val cash = if (version == 1) emptyMap() else
             List(input.count(0..participants.size)) { input.readInt() to input.readStatement(version) }.toMap()
-        require(cash.keys.all { club -> participants.any { it.manager.clubId == club } })
         val news = if (version == 1) NewsFeed() else
             NewsFeed(List(input.count(0..NewsFeed.MAX_RECORDS)) { input.readNews(version) })
         require(input.read() == -1) { "Unexpected career archive data" }
@@ -294,11 +293,13 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         writeDouble(cash.installment)
         writeLong(cash.televisionRevenue)
         writeBoolean(cash.reconcileTelevisionOnArrival)
+        writeBoolean(cash.previousSeason)
     }
 
     private fun DataInputStream.readStatement(version: Int): WeeklyCash =
         WeeklyCash(readFinance(version), readFinance(version), readLong(), readLong(), readDouble(), readDouble(),
-            readDouble(), readDouble(), if (version >= 9) readLong() else 0, version >= 9 && readBoolean())
+            readDouble(), readDouble(), if (version >= 9) readLong() else 0, version >= 9 && readBoolean(),
+            version >= 10 && readBoolean())
 
     private fun DataOutputStream.writeNews(news: CareerNews) {
         writeByte(news.category.ordinal)
@@ -344,7 +345,7 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
 
     private companion object {
         const val MAGIC = 0x50434341
-        const val FORMAT = 9
+        const val FORMAT = 10
         const val MAX_BYTES = 1_048_576
         const val MAX_ROSTER = 128
     }
