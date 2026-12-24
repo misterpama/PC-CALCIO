@@ -11,13 +11,15 @@ object CareerOpeningLoader {
         require(source.format == "pc-calcio-android-season" && source.version == 1 && source.season == "1994/95") {
             "Expected the PC Calcio 1994/95 league data, version 1"
         }
-        val leagueClubs = source.teams.filter { it.id != WORLD_XI }
-        require(leagueClubs.size == WORLD_XI && leagueClubs.map(ClubData::id).toSet() == (0 until WORLD_XI).toSet())
+        val leagueClubs = source.teams.filter { it.id != WORLD_XI_CLUB }
+        require(leagueClubs.size == WORLD_XI_CLUB &&
+            leagueClubs.map(ClubData::id).toSet() == (0 until WORLD_XI_CLUB).toSet())
+        require(source.teams.count { it.id == WORLD_XI_CLUB } == 1)
         val fixtures = source.fixtures.filter { it.round <= 34 }.sortedBy(FixtureData::index)
         require(fixtures.map(FixtureData::index) == (0 until 34 * 9).toList())
         val league = RegularSeason(leagueClubs.associate { it.id to it.name },
             fixtures.map { LeagueFixture(it.round, it.teamA, it.teamB) })
-        val squads = SeasonSquads(leagueClubs.associate { club -> club.id to club.players.map(PlayerData::fresh) })
+        val squads = SeasonSquads(source.teams.associate { club -> club.id to club.players.map(PlayerData::fresh) })
         return CareerOpening.original(league, "1994-95/manager-opening-v1", squads,
             leagueClubs.associate { it.id to it.fresh() })
     }
@@ -48,7 +50,7 @@ object CareerOpeningLoader {
         val players: List<PlayerData>,
     ) {
         fun fresh(): OpeningClub {
-            require(trainingFocus.size == 3 && previousRank in 0 until WORLD_XI)
+            require(trainingFocus.size == 3 && previousRank in 0 until WORLD_XI_CLUB)
             val (defence, midfield, attack) = trainingFocus
             return OpeningClub(Tactic(name, TacticMatrix(tactic)), TrainingFocus(defence, midfield, attack),
                 ClubFinance(clubValue, clubValue, 0.0, 1, VenuePrices(stadiumCapacity,
@@ -78,6 +80,4 @@ object CareerOpeningLoader {
                 coaching = PlayerCoaching(position, attributes.last()), skills = skills, transferValue = value.toLong())
         }
     }
-
-    private const val WORLD_XI = 18
 }

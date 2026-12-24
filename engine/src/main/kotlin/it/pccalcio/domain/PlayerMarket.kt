@@ -1,5 +1,7 @@
 package it.pccalcio.domain
 
+internal const val WORLD_XI_CLUB = 18
+
 data class MarketOffer(val buyer: Int, val price: Long) {
     init {
         require(price > 0)
@@ -54,8 +56,13 @@ class PlayerMarket(
         require(this.negotiatedOn.keys.all { it in this.managedClubs })
         require(this.negotiatedOn.values.all { it in 1..34 })
         require(this.listings.size <= MAX_LISTINGS)
-        require(this.listings.map(MarketListing::sellingClub).toSet().size == this.listings.size)
-        require(this.listings.all { it.sellingClub in this.accounts && (it.bestOffer?.buyer?.let(this.accounts::containsKey) ?: true) })
+        require(this.listings.map { it.sellingClub to it.playerId }.toSet().size == this.listings.size)
+        val leagueListings = this.listings.filterNot { it.sellingClub == WORLD_XI_CLUB }
+        require(leagueListings.map(MarketListing::sellingClub).toSet().size == leagueListings.size)
+        require(this.listings.all {
+            (it.sellingClub in this.accounts || it.sellingClub == WORLD_XI_CLUB) &&
+                (it.bestOffer?.buyer?.let(this.accounts::containsKey) ?: true)
+        })
     }
 
     internal fun withAccounts(changes: Map<Int, ClubFinance>): PlayerMarket {
@@ -86,7 +93,9 @@ class PlayerMarket(
     }
 
     private fun withListing(club: Int, listing: MarketListing?, counters: Map<Int, Int> = negotiatedOn): PlayerMarket {
-        val index = listings.indexOfFirst { it.sellingClub == club }
+        val index = listings.indexOfFirst {
+            it.sellingClub == club && (club != WORLD_XI_CLUB || it.playerId == listing?.playerId)
+        }
         val updated = listings.toMutableList()
         when {
             index < 0 && listing != null -> updated.add(listing)

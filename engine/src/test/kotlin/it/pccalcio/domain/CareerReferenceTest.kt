@@ -14,6 +14,48 @@ class CareerReferenceTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test
+    fun `fresh setup opens the seeded original market and explicit reload does not generate it again`() {
+        val opening = CareerOpeningLoader.load(File(System.getProperty("pcCalcio.openingData")).readText())
+        val flow = ManagerFlow(opening, folder.newFolder().toPath())
+        fun register(setup: ManagerFlow.Setup) = setup
+            .edit { enterName("Bari manager").selectClub(15) }
+            .edit { enterName("Lazio manager").selectClub(3) }
+
+        val fresh = flow.mainMenu().enterManager()
+        val started = flow.showHub(register(fresh).continueCareer(2u) as CareerTurn.Hub)
+        val hub = started.turn
+        assertEquals(LeagueFixture(1, 15, 3), hub.fixture)
+        assertEquals(3, hub.manager.clubId)
+        assertEquals(emptyList<Score>(), hub.progress.playedScores)
+        assertEquals(3944212119u, hub.turn.seed)
+        assertEquals(listOf(
+            MarketListing(0, 22, 10_588_000_000, 1),
+            MarketListing(5, 16, 2_588_000_000, 1),
+            MarketListing(7, 3, 1_294_000_000, 1),
+            MarketListing(11, 8, 800_000_000, 1),
+            MarketListing(13, 8, 705_000_000, 1),
+            MarketListing(WORLD_XI_CLUB, 20, 7_058_000_000, 1),
+        ), hub.purchaseListings)
+        assertFalse(WORLD_XI_CLUB in fresh.registration.availableClubs)
+        assertEquals(null, hub.saleListing)
+
+        val saved = started.openSaveArchive().requestSave(0).confirm() as ManagerFlow.SaveArchive
+        val setup = saved.returnToHub().requestExit().confirm().enterManager()
+        assertFalse(setup.registration.canContinue)
+        val restarted = register(setup).continueCareer(1234u) as CareerTurn.Hub
+        assertEquals(3739196110u, restarted.turn.seed)
+        assertEquals(listOf(
+            MarketListing(0, 20, 3_529_000_000, 1),
+            MarketListing(13, 8, 705_000_000, 1),
+        ), restarted.purchaseListings)
+        val load = setup.openLoadArchive().select(0).requestLoad().confirm() as ManagerFlow.LoadAcknowledgement
+        val restored = load.acknowledge().turn
+        assertEquals(hub.purchaseListings, restored.purchaseListings)
+        assertEquals(hub.squads.worldXi, restored.squads.worldXi)
+        assertEquals(hub.turn.seed, restored.turn.seed)
+    }
+
+    @Test
     fun `original CPU preparation matches opening benches and later unavailable-starter replacements`() {
         val evidence = loadEvidence()
         val formation = OriginalComputerFormation(evidence.openingClubs().mapValues { it.value.tactic.matrix })

@@ -50,13 +50,14 @@ data class SeasonPlayer(
 
 class SeasonSquads(rosters: Map<Int, List<SeasonPlayer>>) {
     private val rosters = rosters.mapValues { (_, roster) -> roster.toList() }
-    internal val clubIds: Set<Int> get() = rosters.keys
+    internal val clubIds: Set<Int> = rosters.keys - WORLD_XI_CLUB
+    internal val worldXi: List<SeasonPlayer> get() = rosters[WORLD_XI_CLUB].orEmpty()
 
     init {
         require(this.rosters.values.all { roster -> roster.map(SeasonPlayer::id).toSet().size == roster.size })
     }
 
-    fun roster(clubId: Int): List<SeasonPlayer> = rosters.getValue(clubId)
+    fun roster(clubId: Int): List<SeasonPlayer> = if (clubId == WORLD_XI_CLUB) worldXi else rosters.getValue(clubId)
 
     internal fun withPositions(clubId: Int, positions: Map<Int, Int>): SeasonSquads {
         if (positions.isEmpty()) return this

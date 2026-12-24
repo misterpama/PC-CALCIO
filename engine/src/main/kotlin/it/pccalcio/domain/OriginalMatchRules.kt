@@ -99,7 +99,7 @@ private class EligiblePlayers(lineup: MatchLineup) {
     }
 }
 
-private class GameRandom(seed: UInt) {
+internal class GameRandom(seed: UInt) {
     var seed = seed
         private set
 

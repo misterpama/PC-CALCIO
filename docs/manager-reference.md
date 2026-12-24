@@ -109,7 +109,7 @@ Version 2 added market, finance statements, and news. Version 3 added each
 manager's training focus; versions 4 and 5 retain the archive listing's
 saving manager and CPU selection inputs. Version 6 retains player skills.
 Version 7 retains valuations, league listings, their best pending bids,
-and market event types.
+and market event types. Version 8 also retains the World XI player pool.
 Older versions can still be read
 by engines with the inputs they need. An occupied slot
 requires explicit overwrite, saves replace the file atomically, and loading a
@@ -152,8 +152,8 @@ listing is removed after the recorded Inter purchase. League listings are
 limited to one per selling club; listing a different player replaces the
 entry and listing the same player removes it. In a separate engine scenario,
 a below-ask bid survives a save and reload and can be refused or accepted.
-CPU listing and bid generation, World XI, the complete news lifecycle,
-and the timing of TV rights are not yet reproduced.
+Weekly CPU and World XI listing updates, CPU bidding, the complete news
+lifecycle, and the timing of TV rights are not yet reproduced.
 
 ## Fresh setup, opponents, and a shared fixture
 
@@ -192,7 +192,18 @@ The loader uses the 306 regular-season pairings but never imports scores or
 active career status from that file. It restores base positions and opening
 finances. The resulting fixtures, rosters (excluding display names), and
 account balances are compared to the fresh DOS baseline before the run.
-This bootstrap does not generate the original opening market.
+The opening market excludes human-controlled clubs before drawing one
+sale chance per CPU club. It then uses the remaining market slots for
+World XI candidates, without adding that roster to the league's
+schedule, standings or setup choices. The league and World XI listings,
+asking prices, and next gameplay seed are checked against two separately
+seeded invocations of the original market routines at `0x1b7e3` and
+`0x1b9a3` using the pinned opening rosters. These are isolated routine
+comparisons, not a reconstruction of the live DOS launch seed. Fresh
+setup, explicit save, exit, a new career with a different seed, and
+explicit reload verify that opening listings and the saved seed are not
+re-generated on load. Weekly market behavior and listing news remain
+separate.
 
 The headless **Risultati** projection browses matchdays, orders rows by
 home club and highlights the active manager's match. Only published rounds

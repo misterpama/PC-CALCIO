@@ -94,6 +94,8 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
                 output.writeInt(roster.size)
                 roster.forEach { player -> output.writePlayer(player) }
             }
+            output.writeInt(hub.squads.worldXi.size)
+            hub.squads.worldXi.forEach { player -> output.writePlayer(player) }
             output.writeMarket(hub.state.market)
             output.writeInt(hub.state.statements.size)
             hub.state.statements.forEach { (club, cash) ->
@@ -131,9 +133,11 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         val savedClub = if (version >= 4) input.readInt() else null
         val seed = legacySeed ?: input.readInt().toUInt()
         val scores = List(input.count(0..career.season.fixtures.size)) { Score(input.readInt(), input.readInt()) }
-        val rosters = career.season.clubNames.keys.sorted().associateWith {
+        val leagueRosters = career.season.clubNames.keys.sorted().associateWith {
             List(input.count(1..MAX_ROSTER)) { input.readPlayer(version) }
         }
+        val worldXi = if (version >= 8) List(input.count(0..MAX_ROSTER)) { input.readPlayer(version) } else emptyList()
+        val rosters = if (worldXi.isEmpty()) leagueRosters else leagueRosters + (WORLD_XI_CLUB to worldXi)
         val market = if (version == 1) null else input.readMarket(participants.map { it.manager.clubId }.toSet(), version)
         val cash = if (version == 1) emptyMap() else
             List(input.count(0..participants.size)) { input.readInt() to input.readStatement() }.toMap()
@@ -324,7 +328,7 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
 
     private companion object {
         const val MAGIC = 0x50434341
-        const val FORMAT = 7
+        const val FORMAT = 8
         const val MAX_BYTES = 1_048_576
         const val MAX_ROSTER = 128
     }

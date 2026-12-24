@@ -35,10 +35,10 @@ class CareerOpening(
     val career: ManagerCareer,
     private val squads: SeasonSquads,
     clubs: Map<Int, OpeningClub>,
-    initialListings: List<MarketListing> = emptyList(),
+    initialListings: List<MarketListing>? = emptyList(),
 ) {
     private val clubs = clubs.toMap()
-    private val initialListings = initialListings.toList()
+    private val initialListings = initialListings?.toList()
     internal val clubIds: Set<Int> get() = clubs.keys
 
     init {
@@ -54,9 +54,10 @@ class CareerOpening(
             CareerParticipant(manager, club.tactic, club.training)
         }
         val managedClubs = managers.map(CareerManager::clubId).toSet()
-        val market = PlayerMarket(clubs.mapValues { it.value.finance }, managedClubs,
-            listings = initialListings.filterNot { it.sellingClub in managedClubs })
-        return career.start(participants, seed, squads, market)
+        val draw = initialListings?.let { OpeningMarket(it.filterNot { listing -> listing.sellingClub in managedClubs }, seed) }
+            ?: OpeningMarket.generate(squads, managedClubs, seed)
+        val market = PlayerMarket(clubs.mapValues { it.value.finance }, managedClubs, listings = draw.listings)
+        return career.start(participants, draw.nextSeed, squads, market)
     }
 
     companion object {
@@ -65,7 +66,7 @@ class CareerOpening(
             leagueVersion: String,
             squads: SeasonSquads,
             clubs: Map<Int, OpeningClub>,
-            initialListings: List<MarketListing> = emptyList(),
+            initialListings: List<MarketListing>? = null,
         ): CareerOpening {
             val career = ManagerCareer(season, leagueVersion, OriginalComputerFormation(clubs.mapValues { it.value.tactic.matrix }))
             return CareerOpening(career, squads, clubs, initialListings)
