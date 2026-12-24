@@ -59,6 +59,11 @@ class SeasonSquads(rosters: Map<Int, List<SeasonPlayer>>) {
 
     fun roster(clubId: Int): List<SeasonPlayer> = if (clubId == WORLD_XI_CLUB) worldXi else rosters.getValue(clubId)
 
+    fun inspectFormation(clubId: Int): FormationInspection {
+        require(clubId in clubIds)
+        return FormationInspection(roster(clubId).sortedBy(SeasonPlayer::position))
+    }
+
     internal fun withPositions(clubId: Int, positions: Map<Int, Int>): SeasonSquads {
         if (positions.isEmpty()) return this
         val roster = roster(clubId)
@@ -166,6 +171,18 @@ class SeasonSquads(rosters: Map<Int, List<SeasonPlayer>>) {
         starters.count(SeasonPlayer::foreign) > 3 -> FormationIssue.FOREIGN_LIMIT
         else -> null
     }
+}
+
+class FormationInspection internal constructor(
+    private val roster: List<SeasonPlayer>,
+    val selected: SeasonPlayer? = null,
+) {
+    val starters: List<SeasonPlayer> get() = roster.filter { it.position in 1..11 }
+    val reserves: List<SeasonPlayer> get() = roster.filter { it.position in 12..16 }
+    val notCalledUp: List<SeasonPlayer> get() = roster.filter { it.position > 16 }
+    val averageRating: Int? get() = starters.takeIf { it.isNotEmpty() }?.let { it.sumOf(SeasonPlayer::rating) / it.size }
+
+    fun select(playerId: Int): FormationInspection = FormationInspection(roster, roster.single { it.id == playerId })
 }
 
 enum class FormationIssue { STARTER_POSITIONS, GOALKEEPER_REQUIRED, FOREIGN_LIMIT, UNAVAILABLE_SELECTION }

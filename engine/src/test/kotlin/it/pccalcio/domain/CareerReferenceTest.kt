@@ -76,6 +76,57 @@ class CareerReferenceTest {
     }
 
     @Test
+    fun `CPU preparation at the first two managed hubs agrees with all original roster positions`() {
+        val evidence = loadEvidence()
+        val clubs = evidence.openingClubs()
+        val opening = evidence.squads("opening-away")
+        val scores = evidence.scores("second-manager")
+        val rules = object : MatchRules {
+            override val version = "recorded-cpu-preparation"
+            override fun simulate(match: MatchInput, seed: UInt) =
+                MatchOutcome(scores[seed.toInt()], emptyList(), emptyList(), emptyList(), seed + 1u)
+        }
+        val career = ManagerCareer(evidence.season, "cpu-preparation-reference",
+            OriginalComputerFormation(clubs.mapValues { it.value.tactic.matrix }), rules)
+        val managers = listOf(1, 12).map { club -> CareerParticipant(CareerManager("Manager $club", club),
+            clubs.getValue(club).tactic) }
+        val first = career.start(managers, 0u, opening) as CareerTurn.Hub
+        val second = career.continueAfter(career.play(first) as CareerPlay.Report) as CareerTurn.Hub
+
+        fun verifyHub(label: String, hub: CareerTurn.Hub) {
+            val expected = evidence.squads(label)
+            assertEquals(evidence.scores(label), hub.progress.playedScores)
+            assertEquals(evidence.season.fixtures[hub.progress.playedScores.size], hub.fixture)
+            for (club in expected.clubIds) {
+                assertEquals("$label: club $club", expected.roster(club).map(SeasonPlayer::position),
+                    hub.squads.roster(club).map(SeasonPlayer::position))
+            }
+        }
+
+        verifyHub("first-manager", first)
+        verifyHub("second-manager", second)
+    }
+
+    @Test
+    fun `Formazione starts without player detail and groups the roster by the live lineup`() {
+        val opening = CareerOpeningLoader.load(File(System.getProperty("pcCalcio.openingData")).readText())
+        val start = opening.setup().enterName("REF").selectClub(1).continueCareer(1234u) as CareerTurn.Hub
+        val formation = start.squads.inspectFormation(1)
+        assertNull(formation.selected)
+        assertEquals(79, formation.averageRating)
+        assertEquals((1..11).toList(), formation.starters.map(SeasonPlayer::position))
+        assertEquals((12..16).toList(), formation.reserves.map(SeasonPlayer::position))
+        assertEquals((17..20).toList(), formation.notCalledUp.map(SeasonPlayer::position))
+        val forward = formation.starters.last()
+        val replacement = formation.reserves.single { it.position == 14 }
+        val swapped = opening.career.swapPositions(start, forward.id, replacement.id) as CareerSwap.Accepted
+        val selected = swapped.hub.squads.inspectFormation(1).select(forward.id)
+        assertEquals(replacement.id, selected.starters.last().id)
+        assertEquals(14, selected.selected?.position)
+        assertEquals(PlayerSkills(82, 85, 86, 68), selected.selected?.skills)
+    }
+
+    @Test
     fun `a fresh one-manager career can play all 34 rounds with generated CPU lineups`() {
         val evidence = loadEvidence()
         val opening = CareerOpeningLoader.load(File(System.getProperty("pcCalcio.openingData")).readText())
@@ -230,8 +281,16 @@ class CareerReferenceTest {
         assertEquals(lazio, awaySelection.away.manager)
         assertEquals(74, opponents.home.averageRating)
         assertEquals(80, opponents.away.averageRating)
+        assertEquals(bari.clubId, opponents.marker?.clubId)
+        assertEquals(1, opponents.marker?.player?.position)
+        assertEquals(OpponentPitchCell(14, 4), opponents.marker?.pitchDefence)
+        assertEquals(OpponentPitchCell(14, 4), opponents.marker?.pitchAttack)
         assertEquals(bari.clubId, homeSelection.marker?.clubId)
+        assertEquals(OpponentPitchCell(12, 3), homeSelection.marker?.pitchDefence)
+        assertEquals(OpponentPitchCell(8, 3), homeSelection.marker?.pitchAttack)
         assertEquals(awaySelection.away.starters[1], awaySelection.marker?.player)
+        assertEquals(OpponentPitchCell(2, 7), awaySelection.marker?.pitchDefence)
+        assertEquals(OpponentPitchCell(9, 7), awaySelection.marker?.pitchAttack)
         assertEquals(PlayerSkills(73, 76, 77, 77), awaySelection.marker?.player?.skills)
         assertEquals(99, awaySelection.marker?.player?.energy)
         assertEquals(PlayerRole.DEFENDER, awaySelection.marker?.player?.coaching?.role)

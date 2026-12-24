@@ -176,13 +176,18 @@ the previous bonus. Lazio in both opening traces and Juventus in the two-manager
 trace received an additional 850 million lire, but Bari and Inter did not.
 The engine does not yet reproduce that eligibility or post it automatically.
 
-Original CPU selection reproduces the saved opening lineup and reserve
-positions of the thirteen comparison clubs, and the later club 14
-replacement lineup with unavailable starters. **Avversari** uses the
-prepared XIs; selecting a row in either XI changes the selected player's
-pitch markers without changing the lineup or starting a match. The recorded
-Bari and Lazio XI averages are 74 and 80, and the engine retains player
-attributes across save and load. A separate
+Original CPU selection reproduces all 18 clubs' roster positions at the
+first two managed hubs, including clubs whose fixtures are still pending
+at the first hub. A separate matchday-2 comparison covers club 14's
+unavailable-starter replacements. **Formazione** opens with no player
+detail and separates starters, called-up reserves and non-called players;
+the Juventus 11/14 swap changes the live groups and the moved player's
+detail. **Avversari** opens on the home goalkeeper; selecting a row in
+either XI changes the pitch markers without changing the lineup or starting
+a match. The home coordinates rotate both axes on the 15 by 9 pitch,
+while away coordinates are unchanged. The recorded Bari and Lazio XI
+averages are 74 and 80. The engine retains player attributes across save
+and load. A separate
 fresh 34-round JVM run exercises generated CPU lineups and a midpoint
 archive reload; it is not the fixed-lineup differential and does not
 assert original outcomes with the fresh run's seed.
