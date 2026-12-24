@@ -9,6 +9,7 @@ data class TrainingFocus(val defence: Int = 25, val midfield: Int = 25, val atta
 
     fun adjust(area: TrainingArea, direction: Int): TrainingFocus {
         require(direction == -1 || direction == 1)
+        if (direction > 0 && defence + midfield + attack >= TOTAL_FOCUS) return this
         fun next(value: Int) = (value + direction).coerceIn(allowed)
         return when (area) {
             TrainingArea.DEFENCE -> copy(defence = next(defence))
@@ -18,6 +19,7 @@ data class TrainingFocus(val defence: Int = 25, val midfield: Int = 25, val atta
     }
 
     private companion object {
+        const val TOTAL_FOCUS = 75
         val allowed = 12..43
     }
 }

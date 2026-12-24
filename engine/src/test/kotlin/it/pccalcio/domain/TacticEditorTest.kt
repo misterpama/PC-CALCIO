@@ -19,7 +19,10 @@ class TacticEditorTest {
 
     @Test
     fun `moving a marker changes only its coordinates and Termina clears selection`() {
-        val originalWords = List(88) { 0 }
+        val originalWords = MutableList(88) { 0 }.apply {
+            this[10] = 15
+            this[11] = 9
+        }
         val matrix = TacticMatrix(originalWords)
         val starting = Tactic("Home", matrix)
         val selected = TacticEditor(starting).selectStarter(2).selectPhase(TacticalPhase.ATTACK)
@@ -33,6 +36,32 @@ class TacticEditorTest {
         assertThrows(IllegalStateException::class.java) {
             finished.moveSelectedTo(TacticalPosition(3, 5))
         }
+    }
+
+    @Test
+    fun `original marker drags clamp to the pitch and expand the zone without changing the other phase`() {
+        val words = MutableList(88) { 0 }.apply {
+            val starter = listOf(0, 3, 8, 5, 2, 5, 5, 5)
+            starter.forEachIndexed { index, word -> this[8 + index] = word }
+        }
+        val selected = TacticEditor(Tactic("Juventus", TacticMatrix(words))).selectStarter(2)
+        val defence = selected.moveSelectedTo(21, -7).current.matrix
+        assertEquals(listOf(0, 0, 15, 8, 14, 0, 5, 5), defence.words().subList(8, 16))
+        val attack = selected.selectPhase(TacticalPhase.ATTACK).moveSelectedTo(-12, 19).current.matrix
+        assertEquals(listOf(0, 3, 8, 6, 2, 5, 0, 8), attack.words().subList(8, 16))
+        val resized = selected.resizeSelectedZone(TacticalCorner.TOP_LEFT, 12, 7)
+            .resizeSelectedZone(TacticalCorner.BOTTOM_RIGHT, 1, 0).current.matrix
+        assertEquals(listOf(2, 5, 4, 1, 2, 5, 5, 5), resized.words().subList(8, 16))
+    }
+
+    @Test
+    fun `cancelling active positioning keeps finished edits and stays on the selected player`() {
+        val start = TacticEditor(TacticPreset.FOUR_FOUR_TWO.tactic)
+        val finished = start.selectStarter(2).moveSelectedTo(4, 3).finishSelection()
+        val selected = finished.selectStarter(3).selectPhase(TacticalPhase.ATTACK)
+        val changed = selected.moveSelectedTo(12, 8).resizeSelectedZone(TacticalCorner.TOP_LEFT, 0, 0)
+        assertEquals(selected, changed.cancelPositioningChanges())
+        assertEquals(start.current, changed.confirmCancelChanges().current)
     }
 
     @Test
@@ -126,11 +155,15 @@ class TacticEditorTest {
     }
 
     @Test
-    fun `bounded training controls change only the chosen area`() {
-        val start = TrainingFocus(defence = 12, midfield = 25, attack = 43)
+    fun `training increases spend the shared focus budget without exceeding an area cap`() {
+        val balanced = TrainingFocus()
+        for (area in TrainingArea.entries) assertEquals(balanced, balanced.adjust(area, 1))
+        assertEquals(TrainingFocus(24, 26, 25), balanced.adjust(TrainingArea.DEFENCE, -1)
+            .adjust(TrainingArea.MIDFIELD, 1))
+        val start = TrainingFocus(defence = 12, midfield = 18, attack = 43)
         assertEquals(start, start.adjust(TrainingArea.DEFENCE, -1))
         assertEquals(start, start.adjust(TrainingArea.ATTACK, 1))
-        assertEquals(TrainingFocus(12, 26, 43), start.adjust(TrainingArea.MIDFIELD, 1))
+        assertEquals(TrainingFocus(12, 19, 43), start.adjust(TrainingArea.MIDFIELD, 1))
     }
 
     @Test

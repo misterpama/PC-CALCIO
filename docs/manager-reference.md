@@ -232,8 +232,20 @@ and accepting a tactic overwrite updates the archive. From the resulting
 career, another defence-training decrement followed by a preset change
 and confirmed **Annulla** restores the prior tactic matrix but leaves
 training at 23. The tactic and career archives agree on the committed
-coordinates. These cases do not establish training progression, legal
-drag bounds for other players, or an effect on simulated scores.
+coordinates. The original positioning routine clamps both markers to
+columns 0–14 and rows 0–8 and grows the selection zone to include a
+marker dragged beyond it. Corner handles can resize that zone but cannot
+exclude either marker. Cancelling inside the positioning view restores that
+edit without discarding changes finished for other players. The bounds
+come from the original positioning handlers and an isolated execution of
+the normalization routine, not from assumptions about the pitch image.
+
+The training controls clamp each area to 12–43 and prevent increases once
+the combined focus reaches 75. At the default 25/25/25, one area must be
+decreased before another can be raised. These are allocation controls: the
+observed focus fields are read by the control and meter, not by the
+result-only match routine. No unsupported weekly growth or match bonus
+is applied.
 
 To run both original-to-Kotlin comparisons, set `$reference` to the
 pinned Manager reference directory and `$evidence` to the directory with
