@@ -140,7 +140,7 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         val rosters = if (worldXi.isEmpty()) leagueRosters else leagueRosters + (WORLD_XI_CLUB to worldXi)
         val market = if (version == 1) null else input.readMarket(participants.map { it.manager.clubId }.toSet(), version)
         val cash = if (version == 1) emptyMap() else
-            List(input.count(0..participants.size)) { input.readInt() to input.readStatement() }.toMap()
+            List(input.count(0..participants.size)) { input.readInt() to input.readStatement(version) }.toMap()
         require(cash.keys.all { club -> participants.any { it.manager.clubId == club } })
         val news = if (version == 1) NewsFeed() else
             NewsFeed(List(input.count(0..NewsFeed.MAX_RECORDS)) { input.readNews(version) })
@@ -221,7 +221,8 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
             writeByte(market.negotiatedOn[club] ?: 0)
         }
         writeInt(market.listings.size)
-        market.listings.forEach { listing ->
+        market.slots.forEach { (slot, listing) ->
+            writeByte(slot)
             writeInt(listing.sellingClub)
             writeInt(listing.playerId)
             writeLong(listing.askingPrice)
@@ -235,19 +236,27 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         if (!readBoolean()) return null
         val counters = mutableMapOf<Int, Int>()
         val accounts = career.season.clubNames.keys.sorted().associateWith { club ->
-            readFinance().also {
+            readFinance(version).also {
                 val day = readUnsignedByte()
                 if (day > 0) counters[club] = day
             }
         }
-        val listings = if (version < 7) emptyList() else List(count(0..PlayerMarket.MAX_LISTINGS)) {
-            val club = readInt()
-            val player = readInt()
-            val price = readLong()
-            val day = readUnsignedByte()
-            MarketListing(club, player, price, day, readNullableInt()?.let { MarketOffer(it, readLong()) })
+        val listings = if (version < 7) emptyMap() else buildMap {
+            repeat(count(0..PlayerMarket.MAX_LISTINGS)) { index ->
+                val slot = if (version >= 9) countByte(PlayerMarket.MAX_LISTINGS - 1) else index
+                require(slot !in this)
+                put(slot, readListing())
+            }
         }
         return PlayerMarket(accounts, clubs, counters, listings)
+    }
+
+    private fun DataInputStream.readListing(): MarketListing {
+        val club = readInt()
+        val player = readInt()
+        val price = readLong()
+        val day = readUnsignedByte()
+        return MarketListing(club, player, price, day, readNullableInt()?.let { MarketOffer(it, readLong()) })
     }
 
     private fun DataOutputStream.writeFinance(finance: ClubFinance) {
@@ -264,11 +273,15 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         writeLong(finance.sold)
         writeNullableInt(finance.openingRankIndex)
         writeDouble(finance.priorCash)
+        writeByte(finance.televisionAwards)
+        writeByte(finance.lastTelevisedMatchday ?: 0)
     }
 
-    private fun DataInputStream.readFinance(): ClubFinance =
+    private fun DataInputStream.readFinance(version: Int): ClubFinance =
         ClubFinance(readDouble(), readDouble(), readDouble(), readInt(), VenuePrices(readInt(), readInt(), readInt()),
-            readDouble(), readDouble(), readLong(), readLong(), readNullableInt(), readDouble())
+            readDouble(), readDouble(), readLong(), readLong(), readNullableInt(), readDouble(),
+            if (version >= 9) readUnsignedByte() else 0,
+            if (version >= 9) readUnsignedByte().takeUnless { it == 0 } else null)
 
     private fun DataOutputStream.writeStatement(cash: WeeklyCash) {
         writeFinance(cash.previous)
@@ -279,10 +292,13 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         writeDouble(cash.resultBonus)
         writeDouble(cash.interest)
         writeDouble(cash.installment)
+        writeLong(cash.televisionRevenue)
+        writeBoolean(cash.reconcileTelevisionOnArrival)
     }
 
-    private fun DataInputStream.readStatement(): WeeklyCash =
-        WeeklyCash(readFinance(), readFinance(), readLong(), readLong(), readDouble(), readDouble(), readDouble(), readDouble())
+    private fun DataInputStream.readStatement(version: Int): WeeklyCash =
+        WeeklyCash(readFinance(version), readFinance(version), readLong(), readLong(), readDouble(), readDouble(),
+            readDouble(), readDouble(), if (version >= 9) readLong() else 0, version >= 9 && readBoolean())
 
     private fun DataOutputStream.writeNews(news: CareerNews) {
         writeByte(news.category.ordinal)
@@ -328,7 +344,7 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
 
     private companion object {
         const val MAGIC = 0x50434341
-        const val FORMAT = 8
+        const val FORMAT = 9
         const val MAX_BYTES = 1_048_576
         const val MAX_ROSTER = 128
     }

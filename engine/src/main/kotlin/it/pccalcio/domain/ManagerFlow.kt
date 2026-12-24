@@ -13,16 +13,31 @@ class ManagerFlow(private val opening: CareerOpening, directory: Path) {
     }
 
     fun continueAfter(report: CareerPlay.Report): Arrival = when (val next = opening.career.continueAfter(report)) {
-        is CareerTurn.Hub -> {
-            val players = defections(next)
-            if (players.isEmpty()) Hub(next) else DefectionsNotice(next, players)
-        }
+        is CareerTurn.Hub -> arrive(next)
         is CareerTurn.Finished -> SeasonEnded(next)
+    }
+
+    fun continueAfter(handoff: CareerPlay.Handoff): Arrival {
+        require(handoff.hub.owner === opening.career)
+        return arrive(handoff.hub)
+    }
+
+    private fun arrive(hub: CareerTurn.Hub): Arrival =
+        if (hub.televisionNotice) TelevisionNotice(hub) else afterTelevision(hub)
+
+    private fun afterTelevision(hub: CareerTurn.Hub): Arrival {
+        val players = defections(hub)
+        return if (players.isEmpty()) Hub(hub) else DefectionsNotice(hub, players)
     }
 
     sealed interface Arrival
 
     class SeasonEnded internal constructor(val turn: CareerTurn.Finished) : Arrival
+
+    inner class TelevisionNotice internal constructor(val turn: CareerTurn.Hub) : Arrival {
+        val amount: Long get() = TelevisionRights.REVENUE
+        fun acknowledge(): Arrival = afterTelevision(turn)
+    }
 
     inner class DefectionsNotice internal constructor(val turn: CareerTurn.Hub, val players: List<Int>) : Arrival {
         fun acknowledge(): Hub = Hub(turn)

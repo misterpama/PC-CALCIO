@@ -66,11 +66,15 @@ is used and that partial rounds never affect the arrows.
 The stock fixture also compares the Juventus position 11/14 swap, the unavailable
 starter at the next turn, and the original Brescia match-report gate figures.
 The match gate uses the stored home-rank index, ticket price and advertising
-price. It does not update cash. In the stock Juventus away match the saved cash
-fell by 1,094,461,844.638 lire, exactly the operating expense; adding 850 million
-for television rights as in the older Python mutation does not reproduce that
-save. The visible notice and ledger line do not prove when cash is credited.
-Verify that timing before porting the weekly cash mutation.
+price. It does not update cash. Television rights are also distinct from gate
+revenue. The settlement at `0x1762c` compares the raw award round to the fixture
+round, so the initialized zero marker yields an 850 million lire credit on
+matchday 1 without a notice. On that manager's next hub visit, `0xc9af`
+recomputes the balance without the television line. Thus the credit survives
+temporarily for a manager who has not returned to their hub, but not for the
+manager whose next hub has already been opened. The two-manager snapshots
+verify both cases. Later awards update the count and scheduled round on hub
+entry without crediting cash there, and the notice precedes any lineup warning.
 
 ## Headless full-season differential
 
@@ -114,6 +118,8 @@ manager's training focus; versions 4 and 5 retain the archive listing's
 saving manager and CPU selection inputs. Version 6 retains player skills.
 Version 7 retains valuations, league listings, their best pending bids,
 and market event types. Version 8 also retains the World XI player pool.
+Version 9 retains physical market slots, television award history, and whether
+the match settlement is still awaiting the next hub's cash reconciliation.
 Older versions can still be read
 by engines with the inputs they need. An occupied slot
 requires explicit overwrite, saves replace the file atomically, and loading a
@@ -161,8 +167,16 @@ listing is removed after the recorded Inter purchase. League listings are
 limited to one per selling club; listing a different player replaces the
 entry and listing the same player removes it. In a separate engine scenario,
 a below-ask bid survives a save and reload and can be refused or accepted.
-Weekly CPU and World XI listing updates, CPU bidding, the complete news
-lifecycle, and the timing of TV rights are not yet reproduced.
+Each completed matchday runs weekly availability changes, resolves outstanding
+offers to computer sellers, expires and replaces CPU listings, runs CPU offers
+to managed sellers, and maintains World XI, in that order. Empty slots stay
+empty until filled; Comprare addresses a particular listing even when World XI
+has multiple entries. Seeded isolated invocations of the original routines on
+the post-purchase rosters check the listing positions and amounts, World XI
+expiry and replenishment, accepted and rejected bids, human debits and credits,
+injuries, news order, and the resulting seed. These comparisons do not infer
+the seed of the live playthrough. News keeps insertion order up to the 79-record
+cap and removes expired items at the matchday boundary.
 
 ## Fresh setup, opponents, and a shared fixture
 
@@ -216,8 +230,7 @@ seeded invocations of the original market routines at `0x1b7e3` and
 comparisons, not a reconstruction of the live DOS launch seed. Fresh
 setup, explicit save, exit, a new career with a different seed, and
 explicit reload verify that opening listings and the saved seed are not
-re-generated on load. Weekly market behavior and listing news remain
-separate.
+re-generated on load. The opening and weekly generation remain distinct rules.
 
 The headless **Risultati** projection browses matchdays, orders rows by
 home club and highlights the active manager's match. Only published rounds

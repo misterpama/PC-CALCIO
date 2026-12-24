@@ -346,7 +346,7 @@ class CareerReferenceTest {
         assertEquals(originalScores.first(), report.outcome.score)
         assertEquals(MatchGate(59_000, 100, 1_770_000_000, 100, 45_000_000), report.gate)
         val cash = report.state.statements.getValue(bari.clubId)
-        assertEquals(expectedHome.cash, cash.current.cash, 0.001)
+        assertEquals(expectedHome.cash + 850_000_000, cash.current.cash, 0.001)
         assertEquals(expectedHome.venue, cash.current.venue)
         val awayCash = report.state.statements.getValue(lazio.clubId)
         assertEquals(expectedAway.drawBonus, awayCash.resultBonus, 0.001)
@@ -355,6 +355,8 @@ class CareerReferenceTest {
         assertEquals(LeagueFixture(2, 1, 15), next.fixture)
         assertEquals(originalScores, next.progress.playedScores)
         assertEquals(true, next.standingsAvailable)
+        assertEquals(expectedHome.cash, requireNotNull(next.finance).cash, 0.001)
+        assertEquals(evidence.account(finished, lazio.clubId).cash, next.state.market!!.accounts.getValue(lazio.clubId).cash, 0.001)
     }
 
     @Test
@@ -392,6 +394,7 @@ class CareerReferenceTest {
         assertEquals(LeagueFixture(1, 7, 12), interTurn.fixture)
         assertEquals(inter.manager, interTurn.manager)
         assertEquals(inter.tactic, interTurn.tactic)
+        assertEquals(evidence.account("second-manager", 1), interTurn.state.market!!.accounts.getValue(1))
         assertEquals(evidence.account("second-manager", 12), interTurn.finance)
         assertThrows(IllegalArgumentException::class.java) {
             career.adjustVenuePrice(interTurn, PriceControl.TICKETS, Adjustment.INCREASE)
@@ -408,6 +411,7 @@ class CareerReferenceTest {
         val accepted = career.purchase(credit, 3, price) as CareerTransfer.Accepted
         val purchased = accepted.hub
         assertEquals(evidence.listings("purchase"), purchased.purchaseListings)
+        assertEquals(setOf(1, 2, 3, 4), purchased.state.market!!.slots.keys)
         assertEquals(evidence.account("purchase", 12), purchased.finance)
         assertEquals(evidence.account("purchase", 3), purchased.state.market?.accounts?.get(3))
         val expectedSquads = evidence.squads("purchase")
@@ -435,6 +439,7 @@ class CareerReferenceTest {
         assertEquals(purchased.squads.roster(12), loaded.squads.roster(12))
         assertEquals(listOf(buyerNews), loaded.news(NewsCategory.MARKET))
         assertEquals(purchased.purchaseListings, loaded.purchaseListings)
+        assertEquals(purchased.state.market?.slots, loaded.state.market?.slots)
         val refused = career.purchase(loaded, 3, price) as CareerTransfer.Rejected
         assertEquals(TransferIssue.ALREADY_NEGOTIATED, refused.issue)
 
@@ -461,7 +466,160 @@ class CareerReferenceTest {
         assertEquals(evidence.account("unsaved-price-draft", 12).venue, reopened.finance?.venue)
         assertNull(reopened.financeDecisions.venue)
         assertEquals(cash, reopened.weeklyCash)
-        assertEquals(listOf(buyerNews), reopened.news(NewsCategory.MARKET))
+        assertEquals(buyerNews, reopened.news(NewsCategory.MARKET).first())
+        assertEquals(next.news(NewsCategory.MARKET), reopened.news(NewsCategory.MARKET))
+    }
+
+    @Test
+    fun `original weekly market expires offers by slot and reports availability news before new listings`() {
+        val evidence = loadEvidence()
+        val (squads, market) = postPurchase(evidence)
+
+        fun runWeek(day: Int, seed: UInt): Pair<WeeklyMarket, UInt> {
+            val random = GameRandom(seed)
+            val (available, news) = WeeklyAvailability.apply(day, squads, NewsFeed(), random)
+            val week = WeeklyMarket(day, random, market, available, news)
+            week.run()
+            return week to random.seed
+        }
+
+        val (first, firstSeed) = runWeek(1, 1234u)
+        assertEquals(546679868u, firstSeed)
+        assertEquals(market.slots + mapOf(
+            0 to MarketListing(3, 9, 14_117_000_000, 1),
+            5 to MarketListing(4, 4, 705_000_000, 1),
+            6 to MarketListing(14, 9, 1_058_000_000, 1),
+        ), first.market.slots)
+        assertEquals(PlayerAbsence(AbsenceCause.INJURY, 0, 2), first.squads.roster(0)[14].absence)
+        assertEquals(listOf(
+            CareerNews(NewsCategory.INJURIES, 1, 0, "Player 0-14", absence = AbsenceCause.INJURY, duration = 2),
+            CareerNews(NewsCategory.MARKET, 1, 3, "Player 3-9", amount = 14_117_000_000, marketAction = MarketNewsAction.LISTED),
+        ), first.news.records)
+
+        val (later, laterSeed) = runWeek(5, 2u)
+        assertEquals(1756737338u, laterSeed)
+        assertEquals(mapOf(
+            0 to MarketListing(6, 15, 588_000_000, 5),
+            1 to MarketListing(8, 1, 411_000_000, 5),
+            2 to MarketListing(9, 15, 882_000_000, 5),
+            19 to MarketListing(WORLD_XI_CLUB, 24, 8_235_000_000, 5),
+        ), later.market.slots)
+    }
+
+    @Test
+    fun `original weekly bids debit human buyers and pay human sellers in processing order`() {
+        val evidence = loadEvidence()
+        val (squads, afterPurchase) = postPurchase(evidence)
+        val accounts = afterPurchase.accounts
+        val market = PlayerMarket(accounts, setOf(1, 12), emptyMap(), mapOf(
+            0 to MarketListing(1, 2, 550_000_000, 3),
+            2 to MarketListing(12, 1, 3_900_000_000, 4),
+            4 to MarketListing(3, 2, 2_000_000_000, 4, MarketOffer(12, 1_800_000_000)),
+            7 to MarketListing(WORLD_XI_CLUB, 3, 2_000_000_000, 4, MarketOffer(1, 700_000_000)),
+            8 to MarketListing(WORLD_XI_CLUB, 5, 2_000_000_000, 1),
+        ))
+        val random = GameRandom(4u)
+        val week = WeeklyMarket(5, random, market, squads, NewsFeed())
+        week.resolveComputerSales()
+        week.makeComputerOffers()
+        week.refreshWorldXi()
+
+        assertEquals(3647662738u, random.seed)
+        assertEquals(mapOf(2 to market.slots.getValue(2), 7 to market.slots.getValue(7).copy(bestOffer = null)),
+            week.market.slots)
+        assertEquals(listOf(
+            CareerNews(NewsCategory.MARKET, 5, 3, "Player 3-2", 12, 1_800_000_000, marketAction = MarketNewsAction.BID_ACCEPTED),
+            CareerNews(NewsCategory.MARKET, 5, WORLD_XI_CLUB, squads.worldXi[3].name, 1, 700_000_000,
+                marketAction = MarketNewsAction.BID_REJECTED),
+            CareerNews(NewsCategory.MARKET, 5, 16, "Player 1-2", 1, 440_000_000, marketAction = MarketNewsAction.BID_PLACED),
+            CareerNews(NewsCategory.MARKET, 5, 14, "Player 1-2", 1, 550_000_000, marketAction = MarketNewsAction.PURCHASED),
+        ), week.news.records)
+        assertEquals(12_626_000_000.0, week.market.accounts.getValue(12).cash, 0.001)
+        assertEquals(25_752_538_155.361614, week.market.accounts.getValue(1).cash, 0.001)
+        assertEquals(accounts.getValue(14), week.market.accounts.getValue(14))
+        assertEquals("Player 3-2", week.squads.roster(12).last().name)
+        assertEquals("Player 1-2", week.squads.roster(14).last().name)
+    }
+
+    @Test
+    fun `World XI purchase addresses the selected listing and keeps other listings in their slots`() {
+        val opening = CareerOpeningLoader.load(File(System.getProperty("pcCalcio.openingData")).readText())
+        val source = opening.setup().enterName("REF").selectClub(3).continueCareer(2u) as CareerTurn.Hub
+        val first = MarketListing(WORLD_XI_CLUB, 2, 100_000_000, 1)
+        val selected = MarketListing(WORLD_XI_CLUB, 4, 100_000_000, 1)
+        val last = MarketListing(WORLD_XI_CLUB, 6, 100_000_000, 1)
+        val market = PlayerMarket(source.state.market!!.accounts, setOf(3), emptyMap(), mapOf(1 to first, 3 to selected, 5 to last))
+        val hub = opening.career.restore(source.state.copy(market = market), source.turn.seed, source.progress.playedScores)
+        val accepted = opening.career.purchase(hub, selected, selected.askingPrice) as CareerTransfer.Accepted
+        assertEquals(hub.squads.worldXi[4], accepted.record.player)
+        assertEquals(mapOf(1 to first, 5 to last.copy(playerId = 5)), accepted.hub.state.market?.slots)
+        assertEquals(hub.squads.worldXi[6].name, accepted.hub.squads.worldXi[5].name)
+    }
+
+    @Test
+    fun `TV award arrives before the lineup notice and archive reload does not award it twice`() {
+        val evidence = loadEvidence()
+        val (squads, market) = postPurchase(evidence)
+        val injury = Injury(12, 3, 0, 4)
+        val rules = object : MatchRules {
+            override val version = "recorded-television"
+            override fun simulate(match: MatchInput, seed: UInt) = MatchOutcome(
+                Score(0, 0), emptyList(), emptyList(), listOf(injury).filter { it.roundIndex == match.roundIndex },
+                if (match.roundIndex == 0) 1u else seed,
+            )
+        }
+        val career = ManagerCareer(evidence.season, "tv-reference", ComputerFormation { _, _, _ -> emptyMap() }, rules)
+        val opening = CareerOpening(career, squads, evidence.openingClubs())
+        val participants = listOf(1, 12).map { club ->
+            CareerParticipant(CareerManager("Manager $club", club), tactic("Tactic $club"))
+        }
+        val before = career.restore(CareerState(participants, squads, market), 2u, evidence.scores("purchase"))
+        val report = career.play(before) as CareerPlay.Report
+        val directory = folder.newFolder().toPath()
+        val flow = ManagerFlow(opening, directory)
+        val notice = flow.continueAfter(report) as ManagerFlow.TelevisionNotice
+        val lineup = notice.acknowledge() as ManagerFlow.DefectionsNotice
+        assertEquals(LeagueFixture(2, 12, 6), notice.turn.fixture)
+        assertEquals(116626349u, notice.turn.turn.seed)
+        assertEquals(850_000_000L, notice.amount)
+        assertEquals(2, notice.turn.finance?.lastTelevisedMatchday)
+        assertEquals(1, notice.turn.finance?.televisionAwards)
+        assertEquals(850_000_000L, notice.turn.televisionRights)
+        assertEquals(listOf(3), lineup.players)
+
+        val archive = CareerArchive(directory, career)
+        archive.save(0, lineup.acknowledge().turn)
+        val loaded = (archive.load(0) as CareerArchiveLoad.Loaded).hub
+        assertFalse(loaded.televisionNotice)
+        assertEquals(notice.turn.finance, loaded.finance)
+        assertEquals(notice.turn.weeklyCash, loaded.weeklyCash)
+        assertEquals(notice.turn.turn.seed, loaded.turn.seed)
+        val played = career.confirmDefections(career.play(loaded) as CareerPlay.ConfirmDefections) as CareerPlay.Report
+        val cash = played.state.statements.getValue(12)
+        assertEquals(850_000_000L, cash.televisionRevenue)
+        assertEquals(cash.previous.cash + cash.ticketRevenue + cash.advertisingRevenue + cash.televisionRevenue -
+            cash.operatingExpense - cash.resultBonus - cash.interest - cash.installment, cash.current.cash, 0.001)
+    }
+
+    @Test
+    fun `news keeps insertion order at capacity and admits new items after matchday pruning`() {
+        val old = CareerNews(NewsCategory.MARKET, 1, 0, "Opening")
+        val recent = old.copy(matchday = 3, playerName = "Recent")
+        val fresh = recent.copy(matchday = 4, playerName = "New")
+        val feed = NewsFeed(List(78) { old } + recent)
+        assertEquals(feed.records, feed.append(listOf(fresh)).records)
+        assertEquals(listOf(recent, fresh), feed.afterMatchday(3).append(listOf(fresh)).records)
+    }
+
+    private fun postPurchase(evidence: Evidence): Pair<SeasonSquads, PlayerMarket> {
+        val before = evidence.squads("purchase")
+        val opening = CareerOpeningLoader.load(File(System.getProperty("pcCalcio.openingData")).readText())
+        val world = (opening.setup().enterName("REF").selectClub(1).continueCareer(2u) as CareerTurn.Hub).squads.worldXi
+        val squads = SeasonSquads(before.clubIds.associateWith(before::roster) + (WORLD_XI_CLUB to world))
+        val accounts = squads.clubIds.associateWith { evidence.account("purchase", it) }
+        val market = PlayerMarket(accounts, setOf(1, 12), emptyMap(),
+            evidence.listings("purchase").mapIndexed { index, listing -> index + 1 to listing }.toMap())
+        return squads to market
     }
 
     private fun tactic(name: String) = Tactic(name, TacticMatrix(List(TacticMatrix.WORD_COUNT) { 0 }))

@@ -115,13 +115,20 @@ class SeasonSquads(rosters: Map<Int, List<SeasonPlayer>>) {
     fun matchInput(fixture: LeagueFixture): MatchInput =
         MatchInput(lineup(fixture.homeId), lineup(fixture.awayId), fixture.matchday - 1)
 
-    fun afterMatch(match: PlayedLeagueMatch): SeasonSquads {
+    fun afterMatch(match: PlayedLeagueMatch): SeasonSquads = afterMatch(match, recoverAtEnd = true)
+
+    internal fun afterMatch(match: PlayedLeagueMatch, recoverAtEnd: Boolean): SeasonSquads {
         val updated = applyIncidents(match.fixture, match.outcome)
         val day = match.fixture.matchday
-        return if (match.progress.completedMatchdays == day) {
-            updated.mapPlayers { it.afterRound(day - 1) }
+        return if (recoverAtEnd && match.progress.completedMatchdays == day) {
+            updated.recoverAfterMatchday(day)
         } else updated
     }
+
+    internal fun recoverAfterMatchday(day: Int): SeasonSquads = mapPlayers { it.afterRound(day - 1) }
+
+    internal fun addInjury(club: Int, playerId: Int, absence: PlayerAbsence): SeasonSquads =
+        SeasonSquads(rosters + (club to roster(club).map { if (it.id == playerId) it.copy(absence = absence) else it }))
 
     internal fun resetAbsences(): SeasonSquads = mapPlayers { it.copy(absence = null, accumulatedYellows = 0) }
 

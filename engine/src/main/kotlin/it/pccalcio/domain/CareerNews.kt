@@ -2,7 +2,7 @@ package it.pccalcio.domain
 
 enum class NewsCategory { MARKET, SUSPENSIONS, INJURIES }
 
-enum class MarketNewsAction { PURCHASED, BID_PLACED, BID_ACCEPTED }
+enum class MarketNewsAction { PURCHASED, BID_PLACED, BID_ACCEPTED, LISTED, BID_REJECTED }
 
 data class CareerNews(
     val category: NewsCategory,
@@ -26,34 +26,59 @@ internal class NewsFeed(records: List<CareerNews> = emptyList()) {
     fun view(category: NewsCategory): List<CareerNews> = records.filter { it.category == category }
 
     fun transfer(record: TransferRecord, action: MarketNewsAction): NewsFeed {
-        val sellerFirst = action == MarketNewsAction.BID_ACCEPTED
+        val sellerFirst = action == MarketNewsAction.BID_ACCEPTED || action == MarketNewsAction.BID_REJECTED
         val club = if (sellerFirst) record.sellingClub else record.buyingClub
         val other = if (sellerFirst) record.buyingClub else record.sellingClub
         val item = CareerNews(NewsCategory.MARKET, record.matchday, club, record.player.name,
             other, record.price, marketAction = action)
-        return append(record.matchday, listOf(item))
+        return append(listOf(item))
     }
 
-    fun afterMatch(match: PlayedLeagueMatch, before: SeasonSquads, after: SeasonSquads): NewsFeed {
+    fun listing(day: Int, listing: MarketListing, player: SeasonPlayer, action: MarketNewsAction): NewsFeed =
+        append(listOf(CareerNews(NewsCategory.MARKET, day, listing.sellingClub, player.name,
+            amount = listing.askingPrice, marketAction = action)))
+
+    fun afterMatch(match: PlayedLeagueMatch, squads: SeasonSquads): NewsFeed {
         val day = match.fixture.matchday
         val items = buildList {
-            for (club in after.clubIds) {
-                val old = before.roster(club).associateBy(SeasonPlayer::id)
-                for (player in after.roster(club)) {
-                    val absence = player.absence ?: continue
-                    if (old.getValue(player.id).absence == absence) continue
-                    val category = if (absence.cause == AbsenceCause.INJURY) NewsCategory.INJURIES else NewsCategory.SUSPENSIONS
-                    add(CareerNews(category, day, club, player.name, absence = absence.cause, duration = absence.duration))
+            for (booking in match.outcome.bookings) {
+                val cause = when (booking.card) {
+                    Card.YELLOW -> continue
+                    Card.RED -> AbsenceCause.RED_CARD
+                    Card.DOUBLE_YELLOW -> AbsenceCause.DOUBLE_YELLOW
+                }
+                val player = squads.roster(booking.teamId).first { it.id == booking.playerId }
+                add(CareerNews(NewsCategory.SUSPENSIONS, day, booking.teamId, player.name, absence = cause, duration = 1))
+            }
+            for (injury in match.outcome.injuries) {
+                val player = squads.roster(injury.teamId).first { it.id == injury.playerId }
+                if (player.transferValue?.let { it > NEWS_VALUATION } == true) {
+                    add(CareerNews(NewsCategory.INJURIES, day, injury.teamId, player.name,
+                        absence = AbsenceCause.INJURY, duration = injury.duration))
                 }
             }
         }
-        return append(day, items)
+        return append(items)
     }
 
-    private fun append(day: Int, items: List<CareerNews>): NewsFeed =
-        NewsFeed((records.filter { it.matchday + 2 >= day } + items).take(MAX_RECORDS))
+    fun suspensions(day: Int, squads: SeasonSquads): NewsFeed = append(buildList {
+        for (club in squads.clubIds.sorted()) {
+            for (player in squads.roster(club)) {
+                val absence = player.absence ?: continue
+                if (absence.cause == AbsenceCause.ACCUMULATED_YELLOWS && absence.startRound == day - 1) {
+                    add(CareerNews(NewsCategory.SUSPENSIONS, day, club, player.name,
+                        absence = absence.cause, duration = absence.duration))
+                }
+            }
+        }
+    })
+
+    fun afterMatchday(day: Int): NewsFeed = NewsFeed(records.filter { it.matchday + 1 >= day })
+
+    internal fun append(items: List<CareerNews>): NewsFeed = NewsFeed((records + items).take(MAX_RECORDS))
 
     companion object {
         const val MAX_RECORDS = 79
+        const val NEWS_VALUATION = 2_352_941_176.470588
     }
 }

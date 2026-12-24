@@ -14,12 +14,17 @@ data class ClubFinance(
     val sold: Long = 0,
     val openingRankIndex: Int? = null,
     val priorCash: Double = cash,
+    val televisionAwards: Int = 0,
+    val lastTelevisedMatchday: Int? = null,
 ) {
     init {
         require(operatingBase.isFinite() && operatingBase >= 0 && cash.isFinite() && priorCash.isFinite())
         require(listOf(credit, winBonus, drawBonus).all { it.isFinite() && it >= 0 })
         require(repaymentWeeks >= 1 && purchased >= 0 && sold >= 0)
         require(openingRankIndex == null || openingRankIndex >= 0)
+        require(televisionAwards in 0..33)
+        require(lastTelevisedMatchday == null && televisionAwards == 0 ||
+            lastTelevisedMatchday in 2..34 && televisionAwards > 0)
     }
 
     fun borrow(amount: Long): ClubFinance {
@@ -63,18 +68,21 @@ data class ClubFinance(
         }
         val ticketRevenue = if (isHome) gate.ticketRevenue else 0L
         val advertisingRevenue = if (isHome) gate.advertisingRevenue else 0L
+        // The DOS settlement compares the zero-initialized marker even in round zero.
+        val televisionRevenue = if ((lastTelevisedMatchday ?: 1) == fixture.matchday) TelevisionRights.REVENUE else 0L
         val operatingExpense = sqrt(sqrt(operatingBase / 1000.0)) * 217.0 * venue.capacity
         val interest = credit * 12.0 / 5200.0
         val installment = credit / repaymentWeeks
         val next = copy(
-            cash = cash + ticketRevenue + advertisingRevenue - operatingExpense - bonus - interest - installment,
+            cash = cash + ticketRevenue + advertisingRevenue + televisionRevenue - operatingExpense - bonus - interest - installment,
             priorCash = cash,
             credit = credit - installment,
             repaymentWeeks = (repaymentWeeks - 1).coerceAtLeast(1),
             purchased = 0,
             sold = 0,
         )
-        return WeeklyCash(this, next, ticketRevenue, advertisingRevenue, operatingExpense, bonus, interest, installment)
+        return WeeklyCash(this, next, ticketRevenue, advertisingRevenue, operatingExpense, bonus, interest, installment,
+            televisionRevenue, televisionRevenue != 0L)
     }
 
     private fun requireCreditStep(amount: Long) {
@@ -140,4 +148,26 @@ data class WeeklyCash(
     val resultBonus: Double,
     val interest: Double,
     val installment: Double,
-)
+    val televisionRevenue: Long = 0,
+    internal val reconcileTelevisionOnArrival: Boolean = false,
+) {
+    // The next hub rebuilds the previous week's balance without its broadcast credit.
+    internal fun reconcile(account: ClubFinance): WeeklyCash =
+        copy(current = account.copy(cash = account.cash - televisionRevenue), reconcileTelevisionOnArrival = false)
+}
+
+internal object TelevisionRights {
+    const val REVENUE = 850_000_000L
+
+    fun applies(account: ClubFinance, matchday: Int, random: GameRandom, rankIndex: () -> Int): Boolean {
+        if (matchday == 1 || account.televisionAwards >= 5) return false
+        val previous = account.lastTelevisedMatchday
+        if (previous != null) return matchday > previous + 3 && random.bounded(rankIndex() + 6) == 0
+        val early = random.bounded(6) == 0
+        val later = matchday >= 6 && random.bounded(3) == 0
+        return early || later || matchday >= 10
+    }
+
+    fun record(account: ClubFinance, matchday: Int): ClubFinance =
+        account.copy(televisionAwards = account.televisionAwards + 1, lastTelevisedMatchday = matchday)
+}
