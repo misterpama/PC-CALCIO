@@ -1,5 +1,6 @@
 package it.pccalcio.manager.ui
 
+import android.graphics.Path
 import it.pccalcio.domain.Card
 import it.pccalcio.domain.CareerManager
 import it.pccalcio.domain.CareerPlay
@@ -18,6 +19,8 @@ import java.util.Locale
 private const val REPORT_BASE = 0xFF869E8A.toInt()
 private const val REPORT_LOWER = 0xFFB2C7B6.toInt()
 private const val REPORT_TEAM = 0xFF2C3C8E.toInt()
+private const val REPORT_RED = 0xFFEF0000.toInt()
+private const val FINALE_RED = 0xFFF70000.toInt()
 
 internal fun ManagerGameView.startMatch(hub: CareerTurn.Hub) = finishPreflight(hub, opening.career.play(hub))
 
@@ -104,12 +107,17 @@ internal class MatchReportPage(
     private val proceed: () -> Unit,
 ) : ManagerPage {
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
+        fill(Box(0, 0, 640, 480), WHITE)
+        frame(Box(1, 1, 638, 478), WORKSPACE)
         val playoff = data.fixture.matchday > 34
         val heading = Box(2, 11, 636, 24)
         fill(heading, FIELD_GREEN)
         fill(heading.copy(h = 1), LIME)
-        text(if (playoff) "FINE DELLA PARTITA  (Spareggio)" else "FINE DELLA PARTITA",
-            heading, 17, align = Align.CENTER, face = Face.HEADING, shadow = DARK_GREEN)
+        text("FINE DELLA PARTITA", Box(if (playoff) 163 else 214, 12, 252, 21), 20,
+            face = Face.HEADING, shadow = DARK_GREEN, scaleX = if (playoff) 1f else 1.10f)
+        if (playoff) {
+            text("(Spareggio)", Box(392, 12, 87, 21), 18, face = Face.LABEL, shadow = DARK_GREEN)
+        }
         frame(Box(1, 45, 638, 94), REPORT_BASE)
         fill(Box(2, 46, 636, 1), REPORT_LOWER)
         fill(Box(2, 129, 636, 1), BLACK)
@@ -133,7 +141,7 @@ internal class MatchReportPage(
         }
         fill(Box(1, 426, 638, 1), WHITE)
         leagueWordmark(52, 448)
-        footerControl(Box(542, 440, 74, 30), "Continua", FooterIcon.FORWARD, activate = proceed)
+        footerControl(Box(542, 440, 74, 28), "Continua", FooterIcon.FORWARD, accentInitial = true, activate = proceed)
     }
 
     private fun RetroCanvas.statistics(game: ManagerGameView) {
@@ -143,7 +151,7 @@ internal class MatchReportPage(
         val playoff = data.fixture.matchday > 34
         reportField(Box(19, 55, 280, 17), 80, "STADIO", if (playoff) "Campo neutro" else club.stadium)
         reportField(Box(19, 77, 280, 17), 80, "PUBBLICO", spectators(data.reportedCapacity ?: club.capacity))
-        reportField(Box(19, 99, 280, 17), 80, "BIGLIETTI", gate?.let { spectators(it.spectators) }.orEmpty())
+        reportField(Box(19, 99, 242, 17), 80, "BIGLIETTI", gate?.let { spectators(it.spectators) }.orEmpty())
         reportField(Box(341, 55, 278, 17), 136, "INCASSO", gate?.ticketRevenue?.let(::lire).orEmpty())
         reportField(Box(341, 77, 278, 17), 136, "CARTELLONI PUBBLIC.", gate?.advertisingPercentage?.let(::percent).orEmpty())
         reportField(Box(341, 99, 278, 17), 136, "INCASSO CARTELLONI", gate?.advertisingRevenue?.let(::lire).orEmpty())
@@ -157,8 +165,8 @@ internal class MatchReportPage(
         val caption = box.copy(w = width)
         frame(caption, if (box.y == 99) PALE else SKY)
         if (box.y == 77) shade(caption.inset(1), PALE)
-        text(label, Box(caption.x + 6, caption.y, caption.w - 9, caption.h), 11, BLACK, face = Face.TILE)
-        text(value, Box(caption.right + 4, box.y, box.w - width - 7, box.h), 12, BLACK,
+        text(label, Box(caption.x + 6, caption.y - 1, caption.w - 9, caption.h), 11, BLACK, face = Face.TILE)
+        text(value, Box(caption.right + 5, box.y - 1, box.w - width - 8, box.h), 11, BLACK,
             face = if (label == "STADIO") Face.POSITION else Face.FIGURE, ellipsize = true)
     }
 
@@ -169,21 +177,26 @@ internal class MatchReportPage(
         val team = Box(if (home) 52 else 374, 141, 214, 22)
         fill(team, REPORT_TEAM)
         val align = if (home) Align.LEFT else Align.RIGHT
-        text(game.club(club).name.uppercase(), team.inset(3), 19, PALE, align, bold = true, shadow = BLACK)
+        text(game.club(club).name.uppercase(), team.inset(7).copy(y = 143, h = 18), 20, PALE, align,
+            bold = true, shadow = BLACK)
         val number = team.copy(y = 163, h = 20)
         fill(number, BLACK)
         val index = data.managers.indexOfFirst { it.clubId == club }
         val manager = data.managers.getOrNull(index)
-        if (manager != null) text("PLAYER ${index + 1}", number.inset(3), 13, PALE, align, bold = true)
+        if (manager != null) {
+            val label = "PLAYER ${index + 1}"
+            text(label, number.inset(6).copy(y = 164, h = 17), 13, PALE, align, bold = true,
+                emphasis = 7..label.lastIndex, emphasisColor = REPORT_RED)
+        }
         val identity = Box(if (home) 52 else 322, 183, 266, 24)
         checker(identity, REPORT_TEAM, 0xFF0000FF.toInt())
-        text(manager?.name ?: "COMPUTER", identity.inset(1), 16, align = Align.CENTER, bold = true,
+        text(manager?.name ?: "COMPUTER", identity.inset(1), 18, align = Align.CENTER, bold = true,
             shadow = BLACK, ellipsize = true)
         val score = Box(if (home) 272 else 327, 146, 41, 31)
         fill(Box(score.x - 5, 141, 51, 41), WORKSPACE)
         frame(Box(score.x - 3, 143, 47, 37), BLACK, PAPER)
-        checker(score, BLACK, RED)
-        text("${if (home) data.outcome.score.home else data.outcome.score.away}", score, 20,
+        checker(score, BLACK, REPORT_RED)
+        text("${if (home) data.outcome.score.home else data.outcome.score.away}", score.copy(y = score.y - 2), 20,
             align = Align.CENTER, face = Face.SCORE, shadow = BLACK)
     }
 
@@ -198,8 +211,8 @@ internal class MatchReportPage(
         val color = if (cards) REPORT_TEAM else DARK_GREEN
         fill(Box(x + 1, 233, names - 1, 16), color)
         checker(Box(minutes + 1, 233, 31, 16), color, if (cards) SKY else FIELD_GREEN)
-        text(title, Box(x + 34, 233, names - 35, 16), 14, align = Align.CENTER, bold = true, shadow = BLACK)
-        text("min.", Box(minutes + 1, 233, 31, 16), 12, align = Align.CENTER, bold = true, shadow = BLACK)
+        text(title, Box(x + 24, 234, names - 25, 16), 13, align = Align.CENTER, bold = true, shadow = BLACK)
+        text("min.", Box(minutes + 1, 234, 31, 16), 12, align = Align.CENTER, bold = true, shadow = BLACK)
         if (cards) {
             polygon(YELLOW, (x + 3) to 228, (x + 14) to 223, (x + 21) to 241, (x + 10) to 246)
             polygon(RED, (x + 23) to 223, (x + 34) to 227, (x + 28) to 245, (x + 17) to 241)
@@ -218,8 +231,8 @@ internal class MatchReportPage(
                     frame(Box(x + if (card == Card.DOUBLE_YELLOW) 11 else 7, y + 1, 7, 9),
                         if (card == Card.RED) RED else YELLOW)
                 }
-                val inset = if (event.card == null) 3 else 18
-                text(event.name, Box(x + inset, y, names - inset - 2, 11), 11, BLACK,
+                val inset = if (event.card == null) 2 else 19
+                text(event.name, Box(x + inset, y, names - inset - 2, 11), 10, BLACK,
                     face = Face.POSITION, ellipsize = true)
                 text(event.minute.toString(), Box(minutes + 1, y, 31, 11), 10, BLACK, Align.CENTER, face = Face.FIGURE)
             }
@@ -253,9 +266,13 @@ internal class PenaltiesPage(
                 "conquistando lo scudetto.")
             val left = box.x + if (penalties == null) 23 else 30
             lines.forEachIndexed { index, line ->
-                text(line, Box(left, box.y + 37 + 14 * index, box.right - left - 9, 17), 13, RED, ellipsize = true)
+                text(line, Box(left, box.y + 38 + 14 * index, box.right - left - 9, 16), 11, REPORT_RED,
+                    face = Face.POSITION, ellipsize = true)
             }
-            button(Box(299, box.bottom - 29, 42, 20), "Ok") { back(game) }
+            val ok = Box(299, box.bottom - 29, 42, 20)
+            if (isPressed(ok)) frame(ok, WORKSPACE) else bevel(ok)
+            text("Ok", ok.inset(2), 13, BLACK, Align.CENTER, bold = true, emphasis = 0..0, emphasisColor = REPORT_RED)
+            target(ok) { back(game) }
         }
     }
 
@@ -283,56 +300,82 @@ internal fun ManagerGameView.playoffReport(screen: ManagerFlow.PlayoffMatchRepor
 
 internal class FinalePage(private val menu: ManagerFlow.FinalMenu, private val lastTurn: CareerTurn.Hub?) : ManagerPage {
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
+        fill(Box(0, 0, 640, 480), WHITE)
+        frame(Box(1, 1, 638, 478), WORKSPACE)
         val champion = menu.champion
         val rows = champion.finalStandings()
         val title = Box(288, 35, 331, 37)
         val winnerGreen = 0xFF419600.toInt()
         checker(title, winnerGreen, 0xFF0000F7.toInt())
-        text("ALBO D'ORO", title, 28, YELLOW, Align.CENTER, face = Face.HEADING, shadow = BLACK)
+        text("ALBO D ORO", title.copy(x = 282, y = 34), 27, 0xFFF7DB18.toInt(), Align.CENTER, face = Face.HEADING,
+            shadow = BLACK, scaleX = 1.08f)
         val ribbon = Box(65, 23, 190, 310)
         val club = managerClubVisual(champion.clubId)
         drawable(game.illustration(R.drawable.manager_finale_ribbon), ribbon)
         val fill = game.illustration(R.drawable.manager_finale_ribbon_fill)
         fill.setTint(BLACK or club.ribbonBaseRgb)
         drawable(fill, ribbon)
-        val stripe = game.illustration(R.drawable.manager_finale_ribbon_stripe)
+        val stripe = game.illustration(if (club.ribbonRepeatedStripes) R.drawable.manager_finale_ribbon_multistripe
+            else R.drawable.manager_finale_ribbon_stripe)
         stripe.setTint(BLACK or club.ribbonStripeRgb)
         drawable(stripe, ribbon)
         crest(champion.clubId, Box(39, 83, 99, 132))
-        text("CAMPIONE DEL", Box(174, 143, 296, 25), 25, align = Align.CENTER, face = Face.HEADING)
-        text("CAMPIONATO", Box(174, 165, 296, 25), 25, align = Align.CENTER, face = Face.HEADING)
+        text("CAMPIONE DEL", Box(174, 141, 296, 25), 25, align = Align.CENTER, face = Face.HEADING, scaleX = 1.15f)
+        text("CAMPIONATO", Box(174, 163, 296, 25), 25, align = Align.CENTER, face = Face.HEADING, scaleX = 1.15f)
         listOf(club.firstCaption, club.secondCaption).forEachIndexed { index, caption ->
             val label = Box(174, 219 + 44 * index, 296, 28)
-            fill(label, RED)
-            text(caption, label.inset(2), 25, align = Align.CENTER, face = Face.HEADING, shadow = BLACK)
+            fill(label, FINALE_RED)
+            text(caption, label.inset(2), 25, align = Align.CENTER, face = Face.HEADING, shadow = BLACK,
+                ellipsize = true, scaleX = 1.18f)
         }
         scudetto(winnerGreen)
         rows.drop(1).take(2).forEachIndexed { index, row ->
             val x = 15 + index * 322
             fill(Box(x + 2, 346, 281, 67), winnerGreen)
             fill(Box(x, 343, 281, 67), WHITE)
-            checker(Box(x + 52, 345, 227, 21), SKY, PALE)
-            checker(Box(x + 52, 367, 227, 42), SKY, 0xFF0000F7.toInt())
+            checker(Box(x + 52, 345, 227, 21), 0xFF618EB6.toInt(), 0xFFA6B6CB.toInt())
+            checker(Box(x + 52, 367, 227, 42), 0xFF618EB6.toInt(), 0xFF0000F7.toInt())
             crest(row.league.clubId, Box(x + 3, 348, 44, 57))
             text("${row.rank}\u00ba CLASSIFICATO", Box(x + 52, 345, 224, 21), 18, BLACK, Align.CENTER, bold = true)
             text(game.club(row.league.clubId).name, Box(x + 52, 371, 224, 32), 20, align = Align.CENTER, bold = true, shadow = BLACK)
         }
-        footerControl(Box(36, 432, 123, 28), "Classifica", FooterIcon.NEWS) {
+        footerControl(Box(36, 432, 123, 28), "Classifica", FooterIcon.NEWS, iconColor = 0xFF00BD30.toInt(),
+            accentInitial = true) {
             game.show(FinalStandingsPage(this@FinalePage, menu.openFinalStandings(), lastTurn))
         }
-        footerControl(Box(256, 432, 132, 28), "Prossima stagione", FooterIcon.PLAY) { game.arrive(menu.startNextSeason()) }
-        footerControl(Box(500, 432, 118, 28), "Menu principale", FooterIcon.MENU) { back(game) }
+        footerControl(Box(256, 432, 132, 28), "Prossima stagione", FooterIcon.PLAY, iconColor = 0xFF00BD30.toInt(),
+            accentInitial = true) { game.arrive(menu.startNextSeason()) }
+        footerControl(Box(500, 432, 118, 28), "Menu principale", FooterIcon.MENU, iconColor = 0xFFE8A31E.toInt(),
+            accentInitial = true) { back(game) }
     }
 
     private fun RetroCanvas.scudetto(green: Int) {
-        val outline = arrayOf(476 to 116, 609 to 116, 609 to 182, 601 to 225, 582 to 264,
-            566 to 286, 544 to 301, 520 to 287, 499 to 264, 482 to 224, 476 to 181)
-        polygon(SHADOW, *outline.map { (x, y) -> x + 7 to y + 6 }.toTypedArray())
-        polygon(0xFFE5AD12.toInt(), *outline)
-        polygon(green, 480 to 120, 520 to 120, 520 to 281, 503 to 261, 486 to 223, 480 to 181)
-        polygon(WHITE, 520 to 120, 565 to 120, 565 to 282, 544 to 296, 520 to 281)
-        polygon(RED, 565 to 120, 605 to 120, 605 to 182, 597 to 224, 578 to 262, 565 to 282)
-        line(478, 117, 607, 117, YELLOW)
+        val border = Path().apply {
+            moveTo(474f, 114f)
+            lineTo(611f, 114f)
+            lineTo(611f, 178f)
+            cubicTo(610f, 235f, 581f, 287f, 544f, 303f)
+            cubicTo(505f, 286f, 475f, 235f, 474f, 178f)
+            close()
+        }
+        val shade = Path(border).apply { offset(7f, 5f) }
+        fillPath(shade, SHADOW)
+        fillPath(border, 0xFFDF9E00.toInt())
+        val interior = Path().apply {
+            moveTo(480f, 120f)
+            lineTo(605f, 120f)
+            lineTo(605f, 178f)
+            cubicTo(604f, 232f, 578f, 281f, 544f, 297f)
+            cubicTo(509f, 282f, 481f, 232f, 480f, 178f)
+            close()
+        }
+        savedClip(interior) {
+            fill(Box(480, 120, 40, 178), green)
+            fill(Box(520, 120, 44, 178), WHITE)
+            fill(Box(564, 120, 42, 178), FINALE_RED)
+            fill(Box(480, 120, 7, 106), 0xFF2C6D00.toInt())
+        }
+        line(476, 115, 608, 115, 0xFFF7DB18.toInt())
     }
 
     override fun back(game: ManagerGameView) {

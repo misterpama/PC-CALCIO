@@ -94,6 +94,18 @@ internal class RetroCanvas(
         canvas.restoreToCount(saved)
     }
 
+    fun savedClip(path: Path, draw: () -> Unit) {
+        val saved = canvas.save()
+        canvas.clipPath(path)
+        draw()
+        canvas.restoreToCount(saved)
+    }
+
+    fun fillPath(path: Path, color: Int) {
+        shape.color = color
+        canvas.drawPath(path, shape)
+    }
+
     fun image(id: String, box: Box) = bitmap(assets.image(id), box)
 
     fun crest(clubId: Int, box: Box) {
@@ -145,9 +157,11 @@ internal class RetroCanvas(
         value: String, b: Box, size: Int, color: Int = WHITE, align: Align = Align.LEFT,
         bold: Boolean = false, shadow: Int? = null, face: Face = if (bold) Face.LABEL else Face.COPY,
         ellipsize: Boolean = false, outline: Int? = null,
+        scaleX: Float = 1f, emphasis: IntRange? = null, emphasisColor: Int = RED,
     ) {
         ink.textSize = size.toFloat()
         ink.typeface = fonts[face]
+        ink.textScaleX = scaleX
         val display = if (ellipsize) TextUtils.ellipsize(value, ink, b.w.toFloat(), TextUtils.TruncateAt.END).toString()
             else value
         val width = ink.measureText(display)
@@ -172,7 +186,13 @@ internal class RetroCanvas(
             }
             ink.color = color
             canvas.drawText(display, x, baseline, ink)
+            emphasis?.takeIf { it.first in display.indices && it.last in display.indices }?.let { range ->
+                ink.color = emphasisColor
+                canvas.drawText(display, range.first, range.last + 1,
+                    x + ink.measureText(display, 0, range.first), baseline, ink)
+            }
         }
+        ink.textScaleX = 1f
     }
 
     fun digits(value: String, b: Box, profile: String = "font.display.number", color: Int = WHITE) {

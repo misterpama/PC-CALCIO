@@ -15,6 +15,7 @@ import it.pccalcio.manager.R
 private const val MARKET_GOLD = 0xFFAF8B25.toInt()
 private const val MARKET_WINE = 0xFF792C38.toInt()
 private const val MARKET_TEAL = 0xFF006179.toInt()
+private const val SALE_OFFER_BLUE = 0xFF304186.toInt()
 
 internal class PurchasePage(
     private val hub: CareerTurn.Hub,
@@ -126,20 +127,36 @@ internal class SalePage(
         marketOfferPanel(Box(386, 197, 247, 90), "Vendita di:")
         fill(Box(393, 245, 234, 35), WORKSPACE)
         text(player?.let(game::playerName).orEmpty(), Box(393, 223, 234, 21), 17, BLACK, Align.CENTER, bold = true)
-        marketAmount(Box(434, 253, 173, 22), listing?.askingPrice, listing != null, listing != null) { direction ->
+        marketAmount(Box(434, 253, 173, 22), listing?.askingPrice, listing != null, listing != null,
+            keepArrowsVisible = true) { direction ->
             game.show(SalePage(game.opening.career.adjustAskingPrice(hub, direction), initialPlayer, first))
         }
         bevel(Box(386, 295, 248, 126), BLACK)
-        fill(Box(389, 298, 242, 23), INDIGO)
+        fill(Box(389, 298, 242, 23), SALE_OFFER_BLUE)
         fill(Box(389, 322, 242, 47), SHADOW)
-        checker(Box(389, 370, 242, 48), BLACK, INDIGO)
+        checker(Box(389, 370, 242, 48), BLACK, SALE_OFFER_BLUE)
         text("Migliore offerta", Box(389, 298, 242, 23), 19, align = Align.CENTER, bold = true, shadow = BLACK)
         val bid = listing?.bestOffer
         bid?.let { readout(Box(391, 337, 216, 24), game.club(it.buyer).name, millions(it.price)) }
-        button(Box(408, 380, 88, 28), "Accetta", bid != null) { resolve(game, accepted = true) }
-        button(Box(514, 380, 96, 28), "Rifiuta", bid != null) { resolve(game, accepted = false) }
+        bidControl(Box(408, 380, 88, 28), "Accetta", bid != null, accepts = true) {
+            resolve(game, accepted = true)
+        }
+        bidControl(Box(514, 380, 96, 28), "Rifiuta", bid != null, accepts = false) {
+            resolve(game, accepted = false)
+        }
         foreignLegend(389, 447)
-        returnButton { back(game) }
+        footerControl(Box(547, 438, 73, 28), "Ritorna", FooterIcon.BACK, accentInitial = true) { back(game) }
+    }
+
+    private fun RetroCanvas.bidControl(box: Box, caption: String, enabled: Boolean, accepts: Boolean, action: () -> Unit) {
+        if (enabled && isPressed(box)) frame(box, WORKSPACE) else bevel(box)
+        val edge = box.y + if (accepts) 17 else 10
+        val tip = box.y + if (accepts) 9 else 18
+        polygon(if (accepts) YELLOW else RED, (box.x + 7) to edge, (box.x + 22) to edge,
+            (box.x + 14) to tip, outline = BLACK)
+        text(caption, Box(box.x + 28, box.y + 2, box.w - 32, box.h - 4), 12, BLACK, Align.CENTER, bold = true,
+            emphasis = 0..0)
+        if (enabled) target(box, action) else shade(box.inset(1), SHADOW)
     }
 
     private fun resolve(game: ManagerGameView, accepted: Boolean) {
@@ -233,13 +250,18 @@ private fun RetroCanvas.marketOfferPanel(box: Box, title: String) {
     checker(Box(inner.x + 1, inner.y + 20, inner.w - 2, 21), PAPER, PALE)
 }
 
-private fun RetroCanvas.marketAmount(box: Box, value: Long?, minus: Boolean, plus: Boolean, adjust: (Adjustment) -> Unit) {
+private fun RetroCanvas.marketAmount(
+    box: Box, value: Long?, minus: Boolean, plus: Boolean, keepArrowsVisible: Boolean = false,
+    adjust: (Adjustment) -> Unit,
+) {
     text("PER", Box(box.x - 29, box.y, 24, box.h), 14, bold = true, shadow = BLACK)
     frame(box, RED)
     text(value?.let(::millions).orEmpty(), Box(box.x + 21, box.y + 1, box.w - 42, box.h - 2),
         18, align = Align.CENTER, face = Face.SCORE)
-    arrowControl(box.copy(w = 21), Direction.LEFT, minus) { adjust(Adjustment.DECREASE) }
-    arrowControl(box.copy(x = box.right - 21, w = 21), Direction.RIGHT, plus) { adjust(Adjustment.INCREASE) }
+    arrowControl(box.copy(w = 21), Direction.LEFT, minus, keepArrowsVisible) { adjust(Adjustment.DECREASE) }
+    arrowControl(box.copy(x = box.right - 21, w = 21), Direction.RIGHT, plus, keepArrowsVisible) {
+        adjust(Adjustment.INCREASE)
+    }
 }
 
 private fun RetroCanvas.foreignLegend(x: Int, y: Int) {

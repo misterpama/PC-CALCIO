@@ -89,12 +89,13 @@ internal fun RetroCanvas.managerGoldTitle(box: Box, size: Int) {
 internal enum class FooterIcon { BACK, FORWARD, LOAD, SAVE, MENU, NEWS, PLAY, HANDOFF }
 
 internal fun RetroCanvas.footerControl(
-    box: Box, caption: String, icon: FooterIcon, enabled: Boolean = true, hit: Box = box, activate: () -> Unit,
+    box: Box, caption: String, icon: FooterIcon, enabled: Boolean = true, hit: Box = box,
+    iconColor: Int = FIELD_GREEN, accentInitial: Boolean = false, activate: () -> Unit,
 ) {
     if (isPressed(hit) && enabled) frame(box, WORKSPACE) else bevel(box)
     val x = box.x
     val y = box.y
-    polygon(FIELD_GREEN, (x + 4) to (y + 3), (x + 28) to (y + 3),
+    polygon(iconColor, (x + 4) to (y + 3), (x + 28) to (y + 3),
         (x + 20) to (box.bottom - 4), (x + 4) to (box.bottom - 4))
     when (icon) {
         FooterIcon.BACK, FooterIcon.FORWARD -> {
@@ -122,7 +123,8 @@ internal fun RetroCanvas.footerControl(
             football(Box(x + 12, y + 16, 8, 8))
         }
     }
-    text(caption, Box(x + 24, y + 2, box.w - 26, box.h - 4), 12, BLACK, Align.CENTER, bold = true)
+    text(caption, Box(x + 24, y + 2, box.w - 26, box.h - 4), 12, BLACK, Align.CENTER, bold = true,
+        emphasis = (0..0).takeIf { accentInitial })
     if (enabled) target(hit, activate) else shade(box.inset(1), SHADOW)
 }
 

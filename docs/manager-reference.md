@@ -160,8 +160,19 @@ Player-name display corrects the seven misdecoded glyphs found in the
 opening export without changing player identities or archive data.
 The finale constructor at `0x207f2` reads the club's caption and its
 upper and lower ribbon offsets from the same team record. The Android
-vectors use those club colors; the two original `CAL94951.DGF` graphics
-are not packaged.
+vectors use those club colors and distinguish repeated narrow stripes
+from two-band and solid ribbons. The shield is an independent drawing.
+The two original `CAL94951.DGF` graphics are not packaged. A pinned
+day-34 replay verifies the outright Juventus title on Android, final
+standings and rollover. It uses a prepared archive, not a full Android
+career. Milan is third in both captures; Lazio is second on Android
+instead of Parma in the DOS reference.
+
+The Brescia–Juventus Android report replay matches the DOS clubs, venue,
+3–3 score, 23,270 paid tickets and both receipts. Its scorer names,
+bookings and minutes are engine-generated and differ from the recorded
+DOS match. The reports exercise distinct regular and neutral-venue
+presentation without changing the match result.
 
 The separate `playoff-penalties-controlled.png` capture shows the original
 5–4 penalties dialog over a 0–0 Lazio–Brescia report. In an isolated DOSBox-X
@@ -262,6 +273,14 @@ expiry and replenishment, accepted and rejected bids, human debits and credits,
 injuries, news order, and the resulting seed. These comparisons do not infer
 the seed of the live playthrough. News keeps insertion order up to the 79-record
 cap and removes expired items at the matchday boundary.
+
+The supplied original Vendere captures show the disabled Accetta/Rifiuta
+controls and the visible asking-price arrows. Android verifies that these
+buttons are inert with no offer, and separately opens the same prepared
+Padova bid for Peruzzi twice through Carica. Refusing clears just the bid;
+accepting removes the listing, transfers the player and credits Juventus
+L. 2.488.000.000. The live Android enabled state has no equivalent original
+Vendere capture in this review.
 
 ## Fresh setup, opponents, and a shared fixture
 

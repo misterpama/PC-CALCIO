@@ -260,6 +260,21 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         val second = players.getValue(2)
         tap(213, 340)
         capture("sale-empty")
+        val emptySale = screenshot("disabled Vendere controls")
+        try {
+            tap(444, 264)
+            tap(596, 264)
+            tap(455, 394)
+            tap(566, 394)
+            val after = screenshot("disabled Vendere touches")
+            try {
+                check(after.sameAs(emptySale)) { "A disabled asking-price or bid control changed Vendere" }
+            } finally {
+                after.recycle()
+            }
+        } finally {
+            emptySale.recycle()
+        }
         tap(140, 121)
         capture("sale-selected")
         tap(499, 277)
@@ -309,6 +324,120 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         tap(140, 121)
         tap(579, 452)
         tap(320, 277)
+    }
+
+    fun saleBid() {
+        val fixtureSlot = 6
+        val resultSlot = 7
+        check(listOf(fixtureSlot, resultSlot).all { careers.load(it) == CareerArchiveLoad.Empty })
+        val career = opening.career
+        val firstTurn = opening.setup().enterName("REF").selectClub(1).continueCareer(2u) as CareerTurn.Hub
+        val peruzzi = firstTurn.squads.roster(1).single { it.position == 1 }
+        val listed = career.toggleSaleListing(firstTurn, peruzzi.id)
+        val offered = checkNotNull(nextHub(step(listed)))
+        val listing = checkNotNull(offered.saleListing)
+        val bid = checkNotNull(listing.bestOffer)
+        check(listing.playerId == peruzzi.id && bid.buyer == 17 && bid.price == 2_488_000_000L)
+        try {
+            careers.save(fixtureSlot, offered)
+            for (accept in listOf(false, true)) {
+                if (accept) test.runOnMainSync { activity.finish() }
+                launchArchive(fixtureSlot)
+                dismissArrival()
+                tap(213, 340)
+                check(containsInk(415, 388, 17, 11, YELLOW) && containsInk(521, 388, 17, 11, RED)) {
+                    "Enabled offer controls are missing their opposing colored arrows"
+                }
+                if (!accept) capture("sale-live-bid")
+                tap(if (accept) 455 else 566, 394)
+                capture(if (accept) "sale-bid-accepted" else "sale-bid-refused")
+                assertRenderedText(if (accept) "Angelo PERUZZI ceduto." else "Offerta rifiutata.",
+                    Box(190, 220, 260, 24), 12, Face.COPY, RED, Align.CENTER,
+                    background = PAPER, inkChannel = Color::green)
+                tap(320, 274)
+                tap(579, 452)
+                saveCareer(resultSlot)
+                val saved = (careers.load(resultSlot) as CareerArchiveLoad.Loaded).hub
+                if (accept) {
+                    check(saved.saleListing == null &&
+                        saved.squads.roster(1).size == offered.squads.roster(1).size - 1 &&
+                        saved.squads.roster(1).none { it.name == peruzzi.name } &&
+                        saved.squads.roster(bid.buyer).size == offered.squads.roster(bid.buyer).size + 1 &&
+                        saved.squads.roster(bid.buyer).any { it.name == peruzzi.name } &&
+                        saved.finance?.cash == checkNotNull(offered.finance).cash + bid.price) {
+                        "Accetta did not clear the listing, transfer Peruzzi and credit the bid"
+                    }
+                } else {
+                    check(saved.saleListing == listing.copy(bestOffer = null) && saved.finance == offered.finance &&
+                        listOf(1, bid.buyer).all { saved.squads.roster(it) == offered.squads.roster(it) }) {
+                        "Rifiuta did not clear only the bid"
+                    }
+                }
+            }
+        } finally {
+            listOf(fixtureSlot, resultSlot).forEach(::deleteCareerSlot)
+        }
+    }
+
+    fun regularReport() {
+        val slot = 6
+        check(careers.load(slot) == CareerArchiveLoad.Empty)
+        val openingTurn = opening.setup().enterName("REF").selectClub(1).continueCareer(110u) as CareerTurn.Hub
+        check(openingTurn.fixture.homeId == 16 && openingTurn.fixture.awayId == 1 && openingTurn.fixture.matchday == 1)
+        try {
+            careers.save(slot, openingTurn)
+            launchArchive(slot)
+            dismissArrival()
+            startKickoff()
+            capture("brescia-juventus-lineups")
+            continueFromLineups()
+            assertReportEconomics("Mario Rigamonti", 23_270, MatchGate(23_270, 100, 581_750_000, 100, 30_000_000))
+            for (x in listOf(272, 327)) {
+                assertRenderedText("3", Box(x, 144, 41, 31), 20, Face.SCORE, WHITE, Align.CENTER,
+                    crop = Box(x + 8, 149, 25, 23), background = BLACK, stippleColor = 0xFFEF0000.toInt(),
+                    shadow = BLACK, inkChannel = Color::green)
+            }
+            capture("brescia-juventus-report")
+            tap(580, 455)
+            dismissArrival()
+            saveCareer(slot)
+            check((careers.load(slot) as CareerArchiveLoad.Loaded).hub.fixture.matchday == 2)
+        } finally {
+            deleteCareerSlot(slot)
+        }
+    }
+
+    fun regularFinale() {
+        val slot = 8
+        check(careers.load(slot) == CareerArchiveLoad.Empty)
+        var turn = opening.setup().enterName("REF").selectClub(1).continueCareer(1257u) as CareerTurn.Hub
+        while (turn.fixture.matchday < 34) turn = checkNotNull(nextHub(step(turn)))
+        val expected = (step(turn) as ManagerFlow.FinalMenu).champion.finalStandings().take(3).map { it.league.clubId }
+        check(expected == listOf(1, 3, 0)) { "The pinned season did not finish with Juventus, Lazio and Milan" }
+        try {
+            careers.save(slot, turn)
+            launchArchive(slot)
+            dismissArrival()
+            startKickoff()
+            continueFromLineups()
+            tap(580, 455)
+            capture("regular-finale-juventus")
+            assertCrests(expected.drop(1).mapIndexed { index, id -> Crest(id, 18 + index * 322, 348, 44, 57) })
+            check(containsInk(151, 26, 27, 15, WHITE, BLACK) &&
+                containsInk(475, 115, 61, 90, 0xFFF7DB18.toInt(), 0xFFDF9E00.toInt(), 0xFF2C6D00.toInt(), WHITE) &&
+                pixel(581, 145) == 0xFFF70000.toInt()) { "Juventus ribbon or the independent shield did not render" }
+            tap(87, 446)
+            check(pixel(74, 144) == BLACK) { "The outright title did not open final standings" }
+            capture("regular-final-standings")
+            tap(579, 452)
+            tap(312, 446)
+            dismissArrival()
+            saveCareer(slot)
+            val rollover = (careers.load(slot) as CareerArchiveLoad.Loaded).hub
+            check(rollover.fixture.matchday == 1 && rollover.participants == turn.participants)
+        } finally {
+            deleteCareerSlot(slot)
+        }
     }
 
     fun reload() {
@@ -458,14 +587,14 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             check(venue.advertisingPrice == 1_500_000) { "The playoff fixture did not retain the edited home price" }
             val rank = kickoff.progress.standings().first { it.clubId == kickoff.fixture.homeId }.rank - 1
             val gate = MatchGateRules.calculate(kickoff.fixture, rank, venue)
-            assertPlayoffEconomics(venue.capacity, gate)
+            assertReportEconomics("Campo neutro", venue.capacity, gate)
             if (!tied) return
-            assertRenderedText("Pel\u00e9", Box(331, 250, 86, 11), 11, Face.POSITION, background = PAPER)
+            assertRenderedText("Pel\u00e9", Box(330, 250, 87, 11), 10, Face.POSITION, background = PAPER)
             listOf(240, 349).forEach { y ->
                 check(containsInk(153, y - 4, 9, 8, BLACK)) { "The report scroll arrow at $y is missing" }
                 tap(157, y)
             }
-            assertRenderedText("Galante", Box(25, 250, 90, 11), 11, Face.POSITION, background = PAPER)
+            assertRenderedText("Galante", Box(26, 250, 89, 11), 10, Face.POSITION, background = PAPER)
             capture("playoff-report")
             assertCrests(listOf(Crest(kickoff.fixture.homeId, 2, 141, 48, 65), Crest(kickoff.fixture.awayId, 588, 141, 48, 65)))
             tap(580, 455)
@@ -532,7 +661,7 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             continueFromLineups()
             tap(320, if (notice.penalties == null) 274 else 290)
             capture("away-playoff-report")
-            assertPlayoffEconomics(homeVenue.capacity, homeGate)
+            assertReportEconomics("Campo neutro", homeVenue.capacity, homeGate)
             assertCrests(listOf(Crest(fixture.homeId, 2, 141, 48, 65), Crest(fixture.awayId, 588, 141, 48, 65)))
             android.util.Log.i("ManagerTouchCheck", "Away-only playoff $fixture: capacity=${homeVenue.capacity}, $homeGate")
             tap(580, 455)
@@ -617,7 +746,11 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
 
     private fun removeTestArchives() {
         Files.deleteIfExists(root.resolve("tactics").resolve("tactic-0.pct"))
-        (0..5).forEach { Files.deleteIfExists(root.resolve("careers").resolve("career-$it.pcc")) }
+        (0..5).forEach(::deleteCareerSlot)
+    }
+
+    private fun deleteCareerSlot(slot: Int) {
+        Files.deleteIfExists(root.resolve("careers").resolve("career-$slot.pcc"))
     }
 
     private fun launch() {
@@ -759,22 +892,23 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         }
     }
 
-    private fun assertPlayoffEconomics(capacity: Int, gate: MatchGate) {
+    private fun assertReportEconomics(venue: String, capacity: Int, gate: MatchGate) {
         val numbers = NumberFormat.getIntegerInstance(Locale.ITALY)
-        assertRenderedText("Campo neutro", Box(103, 55, 193, 17), 12, Face.POSITION)
-        assertRenderedText("${numbers.format(capacity)} spettatori", Box(103, 77, 193, 17), 12)
-        assertRenderedText("${numbers.format(gate.spectators)} spettatori", Box(103, 99, 193, 17), 12,
-            crop = Box(103, 99, 157, 17))
+        assertRenderedText(venue, Box(104, 54, 192, 17), 11, Face.POSITION, crop = Box(104, 55, 192, 16))
+        assertRenderedText("${numbers.format(capacity)} spettatori", Box(104, 76, 192, 17), 11, crop = Box(104, 77, 192, 16))
+        assertRenderedText("${numbers.format(gate.spectators)} spettatori", Box(104, 98, 154, 17), 11,
+            crop = Box(104, 99, 154, 16))
         assertRenderedText("${gate.ticketPercentage}.0%", Box(261, 100, 37, 15), 10, align = Align.CENTER, background = PAPER)
-        assertRenderedText("L. ${numbers.format(gate.ticketRevenue)}", Box(481, 55, 135, 17), 12)
-        assertRenderedText("${gate.advertisingPercentage}.0%", Box(481, 77, 135, 17), 12)
-        assertRenderedText("L. ${numbers.format(gate.advertisingRevenue)}", Box(481, 99, 135, 17), 12)
+        assertRenderedText("L. ${numbers.format(gate.ticketRevenue)}", Box(482, 54, 134, 17), 11, crop = Box(482, 55, 134, 16))
+        assertRenderedText("${gate.advertisingPercentage}.0%", Box(482, 76, 134, 17), 11, crop = Box(482, 77, 134, 16))
+        assertRenderedText("L. ${numbers.format(gate.advertisingRevenue)}", Box(482, 98, 134, 17), 11, crop = Box(482, 99, 134, 16))
     }
 
     private fun assertRenderedText(
         expected: String, box: Box, size: Int, face: Face = Face.FIGURE, color: Int = BLACK,
         align: Align = Align.LEFT, crop: Box = box,
         background: Int = if (color == BLACK) WHITE else BLACK, stippleColor: Int? = null,
+        shadow: Int? = null, inkChannel: (Int) -> Int = Color::red,
     ) {
         val inset = crop.inset(2)
         fun roundedPoint(x: Int, y: Int) = screen(x, y).let { it.first.roundToInt() to it.second.roundToInt() }
@@ -785,11 +919,11 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         val location = IntArray(2).also(view::getLocationOnScreen)
         val w = right - left
         val h = bottom - top
-        val dark = color == BLACK
+        val dark = inkChannel(color) < 128
         fun inkMask(image: Bitmap): BooleanArray {
             val pixels = IntArray(w * h)
             image.getPixels(pixels, 0, w, 0, 0, w, h)
-            return BooleanArray(pixels.size) { (Color.red(pixels[it]) < 128) == dark }
+            return BooleanArray(pixels.size) { (inkChannel(pixels[it]) < 128) == dark }
         }
         val actual = render(left - location[0], top - location[1], w, h, ::inkMask)
         val reference = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -803,7 +937,7 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
                 TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG), Paint(),
                 { BitmapShader(checkNotNull(tile), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) }, mutableListOf(), null)
             stippleColor?.let { ui.shade(box, it) }
-            ui.text(expected, box, size, color, align, face = face)
+            ui.text(expected, box, size, color, align, face = face, shadow = shadow)
             val target = inkMask(reference)
             val mismatch = actual.indices.count { actual[it] != target[it] }
             check(target.any { it } && mismatch == 0) { "Expected '$expected' at $box, $mismatch differing ink pixels" }

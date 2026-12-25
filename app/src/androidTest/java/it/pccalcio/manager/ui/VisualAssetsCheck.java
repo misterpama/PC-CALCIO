@@ -61,6 +61,18 @@ public final class VisualAssetsCheck extends Instrumentation {
                     new ManagerTouchCheck(this, captureScreens).notices();
                     yield "; television and lineup notices after a live match";
                 }
+                case "sale-bid" -> {
+                    new ManagerTouchCheck(this, captureScreens).saleBid();
+                    yield "; accept and refuse the same live bid from a prepared archive";
+                }
+                case "regular-report" -> {
+                    new ManagerTouchCheck(this, captureScreens).regularReport();
+                    yield "; Brescia–Juventus 3–3, rendered venue figures and match continuation";
+                }
+                case "regular-finale" -> {
+                    new ManagerTouchCheck(this, captureScreens).regularFinale();
+                    yield "; outright Juventus title, podium, final standings and rollover from day 34";
+                }
                 default -> "";
             };
             result.putString("stream", "\nOK: pitch, 22 markers, 18 badges, 9 hub tiles, and "
