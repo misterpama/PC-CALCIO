@@ -98,15 +98,14 @@ internal class TacticsPage(
         val art = game.tacticsArt
         val focus = editor.training
         bevel(art.box("training"), WHITE)
-        val ball = game.illustration(R.drawable.manager_training_ball)
         drawable(game.illustration(R.drawable.manager_training_scene), Box(9, 355, 35, 34))
-        drawable(ball, Box(16, 358, 18, 18))
+        football(Box(20, 369, 14, 14))
         checker(Box(45, 355, 251, 17), BLUE, 0xFF0000FF.toInt())
         text("Allenamento specifico", Box(45, 355, 251, 16), 13, align = Align.CENTER, bold = true, shadow = BLUE)
         frame(Box(45, 373, 252, 17), BLUE)
         val total = (focus.defence + focus.midfield + focus.attack) * 233 / 75
         fill(Box(47, 375, total, 13), 0xFFF00000.toInt())
-        drawable(ball, Box(41 + total, 374, 15, 15))
+        football(Box(41 + total, 374, 15, 15))
         frame(Box(8, 391, 290, 60), PAPER)
         shade(Box(107, 394, 101, 56), WORKSPACE)
         val columns = listOf(
@@ -124,7 +123,7 @@ internal class TacticsPage(
             val height = 23 + column.value - 25
             val y = meter.bottom - 1 - height
             fill(Box(meter.x + 2, y, meter.w - 4, height), YELLOW)
-            drawable(ball, Box(meter.x - 1, y - 10, 19, 19))
+            football(Box(meter.x - 1, y - 10, 19, 19))
             listOf(1 to "Increase", -1 to "Decrease").forEach { (direction, suffix) ->
                 val id = "training${column.key}$suffix"
                 val sprite = "control.arrow.${if (direction > 0) "up" else "down"}"

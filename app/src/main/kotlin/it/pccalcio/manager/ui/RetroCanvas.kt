@@ -54,6 +54,7 @@ internal class RetroCanvas(
     private val canvas: Canvas,
     private val assets: ManagerVisualAssets,
     private val fonts: ManagerType,
+    private val footballIcon: Drawable,
     private val shape: Paint,
     private val ink: TextPaint,
     private val sprite: Paint,
@@ -129,6 +130,11 @@ internal class RetroCanvas(
 
     fun bitmap(image: Bitmap, box: Box) {
         canvas.drawBitmap(image, null, box.rect(), sprite)
+    }
+
+    fun football(box: Box) {
+        val diameter = minOf(box.w, box.h)
+        drawable(footballIcon, Box(box.x + (box.w - diameter) / 2, box.y + (box.h - diameter) / 2, diameter, diameter))
     }
 
     fun drawable(image: Drawable, box: Box, mirrored: Boolean = false) {

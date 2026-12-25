@@ -51,6 +51,7 @@ import it.pccalcio.domain.TacticalZone
 import it.pccalcio.domain.TrainingArea
 import it.pccalcio.domain.VenuePrices
 import it.pccalcio.manager.MainActivity
+import it.pccalcio.manager.R
 import org.json.JSONObject
 import java.nio.file.Files
 import java.text.NumberFormat
@@ -92,8 +93,11 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             }
             assertRenderedText("Campionato Manager 1994/95", Box(199, 275, 242, 34), 12, Face.LABEL, BLACK,
                 Align.CENTER, crop = Box(206, 283, 228, 18), background = PAPER)
+            assertFootball(15, 432, 34)
+            assertFootball(592, 432, 34)
             tap(320, 290)
             capture("setup-empty")
+            assertFootball(490, 390, 34)
             check(redInitials(Box(376, 442, 23, 15), Box(480, 442, 25, 15), Box(568, 442, 22, 15))) {
                 "Setup footer initials are missing"
             }
@@ -111,19 +115,19 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(581, 451)
             assertViewport()
             capture("hub-opening")
+            for ((x, y) in listOf(107 to 5, 271 to 79, 21 to 261, 344 to 261)) assertFootball(x, y, 15)
             check(redInitials(Box(66, 441, 14, 15), Box(208, 441, 15, 15), Box(382, 441, 17, 15),
                 Box(552, 441, 18, 15))) { "Hub footer initials are missing" }
 
             tap(444, 156)
             capture("tactics-default")
             check(pixel(315, 63) == Color.BLACK) { "Tattiche did not open from the live Hub" }
-            listOf(36, 131, 221).forEach { x ->
-                check(containsInk(x, 415, 19, 19, 0xFF23252A.toInt(), 0xFFF6F7F0.toInt())) {
-                    "The training meter at x=$x does not show a paneled football"
-                }
-            }
-            check(containsInk(274, 374, 15, 15, 0xFF23252A.toInt(), 0xFFF6F7F0.toInt())) {
-                "The red training meter does not show its football"
+            for (x in listOf(36, 131, 221)) assertFootball(x, 415, 19)
+            assertFootball(274, 374, 15)
+            assertFootball(20, 369, 14)
+            check(containsInk(9, 355, 17, 24, 0xFF3071AD.toInt(), 0xFF34495A.toInt()) &&
+                containsInk(33, 361, 8, 14, 0xFFF96322.toInt(), 0xFFFFF3DD.toInt())) {
+                "The dribbling scene is missing its boot or striped training cone"
             }
             check(redInitials(Box(508, 356, 17, 19), Box(573, 356, 18, 19), Box(363, 396, 14, 19), Box(523, 396, 16, 19),
                 Box(565, 443, 15, 18))) { "Tactics button initials are missing" }
@@ -478,6 +482,8 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
                     shadow = BLACK, inkChannel = Color::green)
             }
             capture("brescia-juventus-report")
+            assertFootball(176, 222, 24)
+            assertFootball(331, 222, 24)
             tap(580, 455)
             dismissArrival()
             saveCareer(slot)
@@ -492,6 +498,7 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(340, 377)
             assertNewsArticles(resumed, NewsCategory.INJURIES)
             capture("news-injuries")
+            assertFootball(336, 87, 29)
             test.runOnMainSync { activity.finish() }
             launchArchive(slot)
             dismissArrival()
@@ -1301,7 +1308,8 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             canvas.drawColor(background)
             canvas.translate(originX - left, originY - top)
             canvas.scale(scale, scale)
-            val ui = RetroCanvas(canvas, visualAssets, fonts, Paint(),
+            val ball = checkNotNull(context.getDrawable(R.drawable.manager_football))
+            val ui = RetroCanvas(canvas, visualAssets, fonts, ball, Paint(),
                 TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG), Paint(),
                 { BitmapShader(checkNotNull(tile), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) }, mutableListOf(), null)
             stippleColor?.let { ui.shade(box, it) }
@@ -1322,6 +1330,14 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
 
     private fun redInitials(vararg regions: Box) =
         regions.all { containsInk(it.x, it.y, it.w, it.h, RED) }
+
+    private fun assertFootball(x: Int, y: Int, diameter: Int) {
+        val panel = pixel(x + diameter * 39 / 100, y + diameter * 57 / 100)
+        val leather = pixel(x + diameter * 58 / 100, y + diameter * 35 / 100)
+        check(Color.blue(panel) < 105 && Color.red(leather) > 205 && Color.green(leather) > 205) {
+            "Expected contrasting leather panels on the football at ($x, $y)"
+        }
+    }
 
     private fun containsInk(x: Int, y: Int, width: Int, height: Int, vararg colors: Int): Boolean {
         val (left, top) = screen(x, y)

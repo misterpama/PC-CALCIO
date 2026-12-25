@@ -27,6 +27,7 @@ import it.pccalcio.domain.ManagerFlow
 import it.pccalcio.domain.VenuePrices
 import it.pccalcio.domain.SeasonPlayer
 import it.pccalcio.domain.TacticArchive
+import it.pccalcio.manager.R
 import org.json.JSONObject
 import java.io.IOException
 import java.nio.file.Files
@@ -227,9 +228,10 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
         canvas.concat(viewport.toScreen())
         canvas.clipRect(0f, 0f, 640f, 480f)
         targets.clear()
-        val ui = RetroCanvas(canvas, assets, fonts, shape, ink, sprite, ::stipple, targets, pressed?.box?.takeIf {
-            it.contains(point[0], point[1])
-        })
+        val ui = RetroCanvas(
+            canvas, assets, fonts, illustration(R.drawable.manager_football), shape, ink, sprite, ::stipple, targets,
+            pressed?.box?.takeIf { it.contains(point[0], point[1]) },
+        )
         ui.fill(Box(0, 0, 640, 480), WORKSPACE)
         page.draw(ui, this)
         canvas.restoreToCount(saved)

@@ -44,17 +44,6 @@ internal fun RetroCanvas.banner(game: ManagerGameView, turn: CareerTurn.Hub? = n
     }
 }
 
-internal fun RetroCanvas.football(box: Box) {
-    fun p(x: Int, y: Int) = (box.x + x * box.w / 20) to (box.y + y * box.h / 20)
-    oval(box, BLACK)
-    oval(box.inset(1), PAPER)
-    oval(Box(box.x + box.w / 5, box.y + box.h / 6, box.w * 3 / 5, box.h * 3 / 5), WHITE)
-    polygon(BLACK, p(7, 6), p(12, 5), p(15, 9), p(12, 13), p(7, 11))
-    polygon(SHADOW, p(2, 6), p(4, 7), p(4, 11), p(1, 13), p(1, 8))
-    polygon(SHADOW, p(15, 2), p(18, 5), p(18, 8), p(16, 7), p(14, 4))
-    polygon(SHADOW, p(7, 15), p(12, 15), p(14, 18), p(8, 19), p(5, 18))
-}
-
 internal fun RetroCanvas.leagueWordmark(x: Int, y: Int) {
     listOf(FIELD_GREEN, WHITE, RED).forEachIndexed { index, color ->
         val left = x + index * 26
