@@ -4,6 +4,7 @@ import it.pccalcio.domain.CareerSwap
 import it.pccalcio.domain.CareerTurn
 import it.pccalcio.domain.FormationIssue
 import it.pccalcio.domain.OpponentInspection
+import it.pccalcio.domain.OpponentSide
 import it.pccalcio.domain.SeasonPlayer
 import it.pccalcio.domain.TacticalZone
 
@@ -16,41 +17,68 @@ internal class FormationPage(
         banner(game, hub)
         val lineup = hub.squads.roster(hub.manager.clubId).sortedBy(SeasonPlayer::position)
         val players = lineup.associateBy(SeasonPlayer::position)
-        val detail = selected?.let { id -> lineup.firstOrNull { it.id == id } } ?: players[1]
-        panel(Box(10, 67, 294, 296), "TITOLARI E RISERVE")
-        rosterHeading(13, 94, 288, 18)
-        (1..16).forEach { slot ->
-            val y = 112 + (slot - 1) * 15 + if (slot > 11) 7 else 0
-            formationRow(game, Box(13, y, 288, 15), slot, players[slot])
+        val detail = selected?.let { id -> lineup.firstOrNull { it.id == id } }
+        val lastReserve = lineup.lastOrNull()?.position ?: 0
+        bevel(Box(8, 64, 292, 298), WHITE)
+        bevel(Box(8, 361, 312, 101), WHITE)
+        rosterHeading(10, 67, 288, 18)
+        val reserves = Box(10, 264, 288, 15)
+        fill(reserves, BLUE)
+        text("ALTRI GIOCATORI CONVOCATI", reserves, 13, PALE, Align.CENTER)
+        val extras = Box(10, 363, 308, 15)
+        checker(extras, BLACK, BLUE)
+        text("GIOCATORI NON CONVOCATI", extras, 13, SKY, Align.CENTER)
+        for ((start, end, y) in listOf(Triple(1, 11, 86), Triple(12, 16, 280),
+            Triple(17 + firstReserve, 21 + firstReserve, 379))) {
+            (start..end).forEach { slot -> formationRow(game, Box(10, y + (slot - start) * 16, 288, 16), slot, players[slot]) }
         }
-        val extra = lineup.filter { it.position >= 17 }
-        panel(Box(10, 364, 314, 101), "ROSA")
-        repeat(4) { index ->
-            val player = extra.getOrNull(firstReserve + index)
-            formationRow(game, Box(13, 391 + index * 17, 282, 17), firstReserve + index + 17, player)
+        frame(Box(299, 378, 19, 82), PAPER)
+        frame(Box(300, 397, 17, 42), WORKSPACE, SHADOW)
+        arrowControl(Box(300, 379, 17, 18), Direction.UP, firstReserve > 0) {
+            game.show(FormationPage(hub, selected, firstReserve - 1))
         }
-        button(Box(298, 391, 20, 28), "^", firstReserve > 0) { game.show(FormationPage(hub, selected, firstReserve - 1)) }
-        button(Box(298, 427, 20, 28), "v", firstReserve + 4 < extra.size) {
+        arrowControl(Box(300, 440, 17, 18), Direction.DOWN, firstReserve + 21 < lastReserve) {
             game.show(FormationPage(hub, selected, firstReserve + 1))
         }
+        oval(Box(328, 449, 4, 4), RED)
+        text("Stranieri", Box(337, 442, 60, 18), 13, bold = true)
         fill(Box(318, 65, 309, 28), BLACK)
-        text("FORMAZIONE", Box(318, 65, 309, 28), 22, align = Align.CENTER, bold = true)
+        text("FORMAZIONE", Box(318, 65, 309, 28), 17, align = Align.CENTER, face = Face.HEADING)
         val starters = lineup.filter { it.position in 1..11 }
         val average = starters.takeIf(List<SeasonPlayer>::isNotEmpty)?.map(SeasonPlayer::rating)?.average()?.toInt()
-        readout(Box(353, 100, 236, 18), "MEDIA SQUADRA", average?.toString().orEmpty())
-        drawField()
-        panel(Box(353, 316, 246, 108), detail?.let(game::playerName).orEmpty())
-        detail?.let {
-            rosterHeading(358, 346, 236, 19)
-            rosterRow(game, Box(358, 368, 236, 19), it.position, it, true)
-            val status = listOfNotNull(
-                "Portiere".takeIf { _ -> it.goalkeeper },
-                "Straniero".takeIf { _ -> it.foreign },
-                "Non disponibile".takeIf { _ -> it.absence != null },
-            ).joinToString("    ")
-            text(status, Box(358, 392, 236, 25), 12, YELLOW, Align.CENTER)
+        squadAverage(Box(353, 100, 236, 18), average)
+        fill(Box(318, 126, 309, 187), SHADOW)
+        image("tattiche.pitch", Box(321, 127, 302, 182))
+        formationDetail(game, detail)
+        returnButton(Box(542, 440, 73, 25)) { back(game) }
+    }
+
+    private fun RetroCanvas.formationDetail(game: ManagerGameView, player: SeasonPlayer?) {
+        bevel(Box(353, 316, 246, 108), WHITE)
+        val name = Box(355, 318, 242, 18)
+        checker(name, BLACK, BLUE)
+        player?.let { text(game.playerName(it), name.inset(2), 14, align = Align.CENTER, bold = true, ellipsize = true) }
+        val values = player?.let {
+            val skills = it.skills
+            listOf(skills?.speed, skills?.endurance, skills?.agility, skills?.quality, it.energy, it.rating)
         }
-        returnButton { back(game) }
+        listOf("VELOCITA'", "RESISTENZA", "AGGRESSIVITA'", "QUALITA'", "ENERGIA", "MEDIA").forEachIndexed { index, label ->
+            val y = 337 + index * 14
+            fill(Box(355, y, 116, 14), BLUE)
+            fill(Box(471, y, 126, 14), BLACK)
+            fill(Box(355, y + 13, 242, 1), SKY)
+            text(label, Box(373, y, 97, 13), 12, SKY, face = Face.POSITION)
+            values?.get(index)?.let { value ->
+                text(value.toString(), Box(474, y, 17, 13), 12, align = Align.CENTER, face = Face.HEADING)
+                val width = value.coerceIn(0, 100)
+                val red = minOf(49, width)
+                if (index == 5) fill(Box(496, y + 4, width, 5), YELLOW)
+                else {
+                    fill(Box(496, y + 4, red, 5), RED)
+                    fill(Box(496 + red, y + 4, width - red, 5), LIME)
+                }
+            }
+        }
     }
 
     private fun RetroCanvas.formationRow(game: ManagerGameView, box: Box, slot: Int, player: SeasonPlayer?) {
@@ -76,24 +104,23 @@ internal class OpponentsPage(
     private val highlighted: Pair<Int, Int>? = null,
 ) : ManagerPage {
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
-        banner(game, hub)
+        banner(game, hub, clubTone = DARK_GREEN)
         listOf(inspection.home, inspection.away).forEachIndexed { index, side ->
-            val y = 60 + index * 209
-            panel(Box(8, y, 294, 201), game.club(side.clubId).name)
-            rosterHeading(11, y + 25, 288, 12)
+            val y = 58 + index * 210
+            bevel(Box(9, y, 291, 200), WHITE)
+            rosterHeading(10, y + 2, 288, 18)
             side.starters.forEach { player ->
-                val row = Box(11, y + 36 + (player.position - 1) * 14, 288, 14)
-                rosterRow(game, row, player.position, player, highlighted == (side.clubId to player.position))
+                val row = Box(10, y + 21 + (player.position - 1) * 16, 288, 16)
+                rosterRow(game, row, player.position, player, highlighted == (side.clubId to player.position),
+                    selection = 0xFF2C3C8E.toInt())
                 target(row) {
                     game.show(OpponentsPage(hub, inspection.select(side.clubId, player.position), side.clubId to player.position))
                 }
             }
-            val cy = if (index == 0) 69 else 352
-            image(game.badge(side.clubId), Box(325, cy, 48, 64))
-            text(side.manager?.name ?: game.club(side.clubId).name, Box(382, cy, 233, 26), 17, BLACK, Align.CENTER, bold = true)
-            readout(Box(377, cy + 30, 236, 20), "MEDIA SQUADRA", side.averageRating?.toString().orEmpty())
+            opponentCard(game, side, if (index == 0) 69 else 345)
         }
         val pitch = Box(321, 150, 302, 182)
+        fill(Box(pitch.x - 2, pitch.y - 2, pitch.w + 4, pitch.h + 4), SHADOW)
         val selected = inspection.marker
         val side = if (selected?.clubId == inspection.home.clubId) inspection.home else inspection.away
         val zone = selected?.let { side.tactic.zone(it.player.position) }
@@ -104,24 +131,65 @@ internal class OpponentsPage(
         drawTacticalPitch(game, pitch, oriented?.let(::zoneBounds))
         savedClip(pitch) {
             selected?.let {
-                val positions = listOf(it.pitchDefence, it.pitchAttack)
-                positions.distinct().forEachIndexed { index, cell ->
+                listOf(it.pitchDefence, it.pitchAttack).forEachIndexed { index, cell ->
                     val attack = index == 1
+                    if (attack && it.pitchAttack == it.pitchDefence) return@forEachIndexed
                     val box = markerBox(cell.column.coerceIn(0, 14), cell.row.coerceIn(0, 8), attack)
-                    marker(it.player.position, box, attack, reverse)
+                    if (reverse) {
+                        val x = box.x + box.w / 2
+                        val y = box.y + box.h / 2
+                        oval(Box(x - 6, y - 6, 16, 16), SHADOW)
+                        oval(Box(x - 8, y - 8, 16, 16), WHITE)
+                        oval(Box(x - 7, y - 7, 14, 14), BLACK)
+                        if (attack) {
+                            polygon(YELLOW, (x - 5) to y, x to (y - 5), x to (y - 2),
+                                (x + 5) to (y - 2), (x + 5) to (y + 2), x to (y + 2), x to (y + 5))
+                        } else oval(Box(x - 5, y - 5, 10, 10), 0xFFFFA620.toInt())
+                    } else marker(it.player.position, box, attack, false)
                 }
             }
         }
-        returnButton { back(game) }
+        returnButton(Box(542, 440, 73, 25)) { back(game) }
+    }
+
+    private fun RetroCanvas.opponentCard(game: ManagerGameView, side: OpponentSide, y: Int) {
+        squadCard(game, Box(339, y, 268, 68), side.clubId, side.manager?.name ?: "COMPUTER", side.averageRating)
     }
 
     override fun back(game: ManagerGameView) = game.hub(hub)
 }
 
-private fun RetroCanvas.drawField() {
-    frame(Box(318, 126, 309, 187), SHADOW)
-    savedClip(Box(321, 129, 302, 181)) {
-        image("tattiche.pitch", Box(321, 129, 302, 181))
+internal fun RetroCanvas.squadCard(game: ManagerGameView, box: Box, clubId: Int, manager: String, rating: Int?) {
+    val (x, y) = box
+    val crest = Box(box.right - 51, y + 1, 48, 64)
+    val name = Box(x + 1, y + 1, crest.x - x - 2, 21)
+    val club = name.copy(y = y + 22)
+    val caption = Box(x + 1, y + 43, 106, 24)
+    val meter = Box(caption.right + 5, y + 53, crest.x - caption.right - 10, 5)
+    fill(box.copy(x = x + 3, y = y + 3), SHADOW)
+    fill(box, BLACK)
+    fill(crest, WHITE)
+    image(game.badge(clubId), crest)
+    text(manager, name.inset(1), 17, PALE, Align.CENTER, bold = true, ellipsize = true)
+    fill(club, WHITE)
+    text(game.club(clubId).name, club, 17, BLACK, Align.CENTER, bold = true)
+    fill(caption, BLUE)
+    text("MEDIA SQUAD.", caption.inset(5), 12, PALE, Align.CENTER, face = Face.HEADING)
+    rating?.let {
+        fill(meter, BLUE)
+        fill(meter.copy(w = meter.w * it.coerceIn(0, 100) / 100), 0xFFFFA620.toInt())
+        text(it.toString(), Box(meter.x, y + 47, 19, 15), 12, align = Align.CENTER, face = Face.SCORE, outline = BLACK)
+    }
+}
+
+private fun RetroCanvas.squadAverage(box: Box, rating: Int?) {
+    frame(box, WHITE, SHADOW)
+    val body = box.inset(2)
+    fill(body, BLACK)
+    text("MEDIA SQUAD.", Box(body.x + 4, body.y, 89, body.h), 11, SKY, face = Face.HEADING)
+    rating?.let {
+        text(it.toString(), Box(body.x + 97, body.y, 18, body.h), 12, align = Align.CENTER, face = Face.HEADING)
+        fill(Box(body.x + 126, body.y + 5, it.coerceIn(0, body.w - 127), 4), PAPER)
     }
 }
 

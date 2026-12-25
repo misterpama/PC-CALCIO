@@ -13,12 +13,20 @@ import java.util.Locale
 internal object LauncherPage : ManagerPage {
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
         fill(Box(0, 0, 640, 480), BLACK)
-        text("PC CALCIO", Box(75, 72, 490, 96), 84, YELLOW, Align.CENTER, face = Face.WORDMARK, shadow = RED)
-        text("1994 / 95", Box(181, 166, 278, 45), 29, PAPER, Align.CENTER, bold = true)
+        managerGoldTitle(Box(53, 19, 534, 112), 108)
         button(Box(197, 273, 246, 38), "Campionato Manager") {
             game.show(SetupPage(game.flow.mainMenu().enterManager()))
         }
-        button(Box(258, 373, 124, 30), "Uscita", click = game::close)
+        val exit = Box(258, 373, 124, 30)
+        text("USCITA", Box(264, 373, 83, 30), 18, LIME, Align.RIGHT, face = Face.HEADING)
+        frame(Box(354, 376, 19, 23), BLACK, LIME)
+        polygon(LIME, 350 to 384, 363 to 384, 363 to 380, 371 to 387, 363 to 394, 363 to 390, 350 to 390)
+        if (isPressed(exit)) shade(exit, SHADOW)
+        target(exit, game::close)
+        fill(Box(3, 438, 634, 25), SHADOW)
+        football(Box(15, 432, 34, 34))
+        football(Box(592, 432, 34, 34))
+        text("1994 / 95", Box(181, 435, 278, 31), 22, YELLOW, Align.CENTER, face = Face.MATCHDAY, outline = BLACK)
     }
 
     override fun back(game: ManagerGameView) = game.close()
@@ -33,46 +41,60 @@ internal class SetupPage(private val setup: ManagerFlow.Setup) : ManagerPage {
         val enter = {
             game.enterName { name -> game.show(SetupPage(setup.edit { enterName(name) })) }
         }
-        fill(Box(0, 0, 640, 480), 0xFF1C5F68.toInt())
-        shade(Box(1, 1, 638, 478), BLUE)
-        frame(Box(8, 58, 304, 312), BLACK, WHITE)
-        frame(Box(8, 29, 304, 26), BLUE, WHITE)
-        text("GIOCATORE", Box(32, 30, 120, 23), 13, align = Align.CENTER, bold = true)
-        text("SQUADRA", Box(152, 30, 155, 23), 13, align = Align.CENTER, bold = true)
+        val teal = 0xFF1C5F68.toInt()
+        listOf("INTRODUCI IL TUO NOME", "SELEZIONA UNA SQUADRA").forEachIndexed { side, title ->
+            val x = 1 + side * 320
+            frame(Box(x, 1, 318, 478), WORKSPACE)
+            fill(Box(x + 1, 6, 316, 32), SHADOW)
+            fill(Box(x + 1, 6, 316, 1), LIME)
+            val bar = Box(x + 1, 7, 316, 27)
+            fill(bar, FIELD_GREEN)
+            fill(Box(x + 1, 34, 316, 1), DARK_GREEN)
+            fill(Box(x + 1, 35, 316, 1), BLACK)
+            text(title, bar, 20, align = Align.CENTER, bold = true)
+            if ((side == 0 && !canEnter) || (side == 1 && pending == null)) shade(bar, BLACK)
+        }
         repeat(18) { index ->
             val manager = registration.managers.getOrNull(index)
             val selected = index == count
             val y = 62 + index * 17
             val row = Box(11, y, 297, 15)
-            if (selected) fill(Box(9, y - 1, 301, 17), WHITE)
+            if (selected) fill(Box(9, y - 2, 301, 19), WHITE)
             fill(Box(11, y, 23, 15), if (selected) PAPER else BLACK)
-            fill(Box(34, y, 116, 15), if (selected) 0xFF659B9D.toInt() else BLUE)
-            fill(Box(151, y, 157, 15), if (selected) SKY else 0xFF1C5F68.toInt())
+            fill(Box(34, y, 116, 15), if (selected) 0xFF659B9D.toInt() else if (manager != null) DEEP_BLUE else teal)
+            fill(Box(150, y, 1, 15), BLACK)
+            fill(Box(151, y, 157, 15), if (selected) SKY else if (manager != null) teal else DEEP_BLUE)
             val ink = if (selected) BLACK else WHITE
             text("${index + 1}", Box(11, y, 23, 15), 12, ink, Align.CENTER, bold = true)
-            text(manager?.name ?: if (selected) pending.orEmpty() else "", Box(37, y, 110, 15), 12, ink, Align.CENTER, bold = true)
+            text(manager?.name ?: if (selected) pending.orEmpty() else "", Box(37, y, 110, 15),
+                13, ink, Align.CENTER, bold = true, ellipsize = true)
             manager?.let { text(game.club(it.clubId).name, Box(154, y, 152, 15), 12, ink, Align.CENTER, bold = true) }
             if (selected && canEnter) target(row, enter)
         }
-        frame(Box(8, 390, 304, 76), BLACK, WHITE)
-        text("GIOCATORE ${count.coerceAtMost(17) + 1}", Box(11, 393, 298, 25), 23,
-            align = Align.CENTER, bold = true)
+        frame(Box(8, 390, 304, 76), WHITE)
+        fill(Box(11, 393, 298, 70), BLACK)
+        text("GIOCATORE", Box(50, 393, 190, 25), 24, align = Align.RIGHT, face = Face.HEADING)
+        text("${count.coerceAtMost(17) + 1}", Box(247, 393, 34, 25), 24, RED, face = Face.MATCHDAY)
         val nameBox = Box(11, 418, 298, 21)
-        fill(nameBox, 0xFF1C5F68.toInt())
-        text(pending ?: if (canEnter) "Inserisci il nome" else "", nameBox, 15, YELLOW, Align.CENTER, bold = true)
+        fill(nameBox, teal)
+        fill(Box(11, 440, 298, 23), DEEP_BLUE)
+        text(pending.orEmpty(), nameBox, 19, YELLOW, Align.CENTER, bold = true, ellipsize = true)
+        if (canEnter) fill(Box(162, 424, 4, 12), 0xFF659B9D.toInt())
         if (canEnter) target(Box(11, 393, 298, 70), enter)
-        text("TESSERAMENTO", Box(352, 15, 249, 24), 20, align = Align.CENTER, bold = true)
         game.clubIds.forEachIndexed { index, id ->
-            val tile = Box(358 + index % 4 * 64, 49 + index / 4 * 77, 48, 64)
+            val tile = Box(358 + index % 4 * 64, 49 + index / 4 * 77, 48, if (index == 3) 65 else 64)
             fill(Box(tile.x + 2, tile.y + 2, tile.w, tile.h), SHADOW)
+            fill(tile, WHITE)
             image(game.badge(id), tile)
             if (id !in registration.availableClubs) shade(tile, BLACK)
             else if (pending != null) target(tile) { game.show(SetupPage(setup.edit { selectClub(id) })) }
         }
-        text("PC CALCIO", Box(465, 362, 147, 39), 25, YELLOW, Align.CENTER, bold = true, shadow = BLACK)
-        button(Box(336, 437, 97, 29), "Carica") { game.show(LoadCareerPage(setup.openLoadArchive())) }
-        button(Box(456, 437, 74, 29), "Ritorna") { back(game) }
-        button(Box(544, 437, 74, 29), "Continua", registration.canContinue) { game.start(setup) }
+        leagueWordmark(527, 373)
+        footerControl(Box(336, 437, 97, 29), "Carica", FooterIcon.LOAD) {
+            game.show(LoadCareerPage(setup.openLoadArchive()))
+        }
+        footerControl(Box(456, 437, 74, 29), "Ritorna", FooterIcon.BACK) { back(game) }
+        footerControl(Box(544, 437, 74, 29), "Continua", FooterIcon.FORWARD, registration.canContinue) { game.start(setup) }
     }
 
     override fun back(game: ManagerGameView) = game.show(LauncherPage)
@@ -81,14 +103,18 @@ internal class SetupPage(private val setup: ManagerFlow.Setup) : ManagerPage {
 internal class HubPage(private val hub: ManagerFlow.Hub) : ManagerPage {
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
         val turn = hub.turn
-        val panel = listOf(
-            Box(270, 72, 345, 146) to "ALLENATORE",
-            Box(20, 254, 270, 146) to "CALCIOMERCATO",
-            Box(343, 254, 272, 146) to "FINANZE",
-        )
         banner(game, turn)
+        if (turn.isPlayoff) {
+            val label = Box(262, 40, 117, 24)
+            fill(Box(263, 42, 117, 24), SHADOW)
+            frame(label, FIELD_GREEN, DARK_GREEN)
+            fill(label.copy(h = 1), LIME)
+            text("Spareggio", label, 18, align = Align.CENTER, bold = true, shadow = BLACK)
+        }
         managerCard(game, turn, Box(21, 75, 200, 68))
-        panel.forEach { (box, title) -> panel(box, title) }
+        hubPanel(Box(270, 72, 345, 146), "ALLENATORE", 305, 404, 510)
+        hubPanel(Box(20, 254, 270, 146), "CALCIOMERCATO", 55, 183)
+        hubPanel(Box(343, 254, 272, 146), "FINANZE", 377, 505)
         tile(game, "classifica", turn.standingsAvailable) { game.show(StandingsPage(turn)) }
         tile(game, "risultati") { game.show(ResultsPage(turn)) }
         tile(game, "formazione") { game.show(FormationPage(turn)) }
@@ -98,19 +124,28 @@ internal class HubPage(private val hub: ManagerFlow.Hub) : ManagerPage {
         tile(game, "vendere", !turn.isPlayoff) { game.show(SalePage(turn)) }
         tile(game, "cassa", !turn.isPlayoff) { game.show(CashPage(turn)) }
         tile(game, "decisioni", !turn.isPlayoff) { game.show(FinancePage(turn)) }
-        button(Box(40, 435, 118, 28), "Menu principale") { back(game) }
-        button(Box(184, 435, 95, 28), "Memorizza") { game.show(SaveCareerPage(hub.openSaveArchive())) }
-        button(Box(352, 435, 81, 28), "Notizie") { game.show(NewsPage(turn)) }
-        button(Box(528, 435, if (turn.canPassToOpponent) 87 else 75, 28),
-            if (turn.canPassToOpponent) "Avversario" else "Gioca") { game.startMatch(turn) }
+        footerControl(Box(40, 435, 118, 28), "Menu principale", FooterIcon.MENU) { back(game) }
+        footerControl(Box(184, 435, 95, 28), "Memorizza", FooterIcon.SAVE) { game.show(SaveCareerPage(hub.openSaveArchive())) }
+        footerControl(Box(352, 435, 81, 28), "Notizie", FooterIcon.NEWS) { game.show(NewsPage(turn)) }
+        val pass = turn.canPassToOpponent
+        footerControl(Box(528, 435, if (pass) 87 else 75, 28), if (pass) "Avversario" else "Gioca",
+            if (pass) FooterIcon.HANDOFF else FooterIcon.PLAY) { game.startMatch(turn) }
     }
 
     override fun back(game: ManagerGameView) {
         val exit = hub.requestExit()
         game.show(OverlayPage(this) { ui, _ ->
-            ui.confirmation("PC Calcio v1.0", "Ritornare al menu principale?",
-                no = { game.show(HubPage(exit.cancel())) },
-                yes = { exit.confirm(); game.show(LauncherPage) })
+            with(ui) {
+                modal(Box(152, 155, 336, 169), "PC Calcio - Abbandono del Campionato")
+                text("Sei sicuro che vuoi abbandonare il Campionato attuale?",
+                    Box(160, 190, 320, 18), 14, BLACK, Align.CENTER)
+                listOf("Seleziona:", "Si - Per abbandonare il Campionato attuale.",
+                    "     (e tornare al Menu Principale)", "No - Per continuare il Campionato attuale.").forEachIndexed { i, line ->
+                    text(line, Box(178, 219 + 14 * i, 290, 14), 13, if (i == 1 || i == 3) RED else BLACK)
+                }
+                button(Box(171, 295, 58, 20), "No") { game.show(HubPage(exit.cancel())) }
+                button(Box(411, 295, 58, 20), "Si") { exit.confirm(); game.show(LauncherPage) }
+            }
         })
     }
 
@@ -123,25 +158,43 @@ internal class HubPage(private val hub: ManagerFlow.Hub) : ManagerPage {
         val art = Box(box.x + margin, box.y + margin, box.w - 2 * margin, if (league) 46 else 39)
         val cap = Box(art.x, art.bottom + 1, art.w, box.bottom - art.bottom - 4)
         if (enabled && isPressed(hit)) frame(box, SHADOW) else bevel(box)
-        bitmap(game.hubIllustration(role), art)
+        bitmap(game.illustration("hub/$role"), art)
         frame(cap, if (league) BLUE else SKY, BLACK)
         fill(Box(cap.x + 1, cap.y + 1, cap.w - 2, 1), PALE)
         text(role.uppercase(), cap, 13, align = Align.CENTER, shadow = BLACK, face = Face.TILE)
         if (enabled) target(hit, open) else shade(box, SHADOW)
     }
+
+    private fun RetroCanvas.hubPanel(box: Box, title: String, vararg columns: Int) {
+        fill(box.copy(x = box.x + 3, y = box.y + 3), SHADOW)
+        frame(box, WHITE)
+        fill(box.inset(2), PANEL_BLUE)
+        columns.forEach { x ->
+            fill(Box(x, box.y + 28, 66, 34), DEEP_BLUE)
+            for (y in box.y + 117 until box.bottom - 3 step 2) fill(Box(x, y, 66, 1), DEEP_BLUE)
+        }
+        val bar = Box(box.x + 2, box.y + 2, box.w - 4, 25)
+        checker(bar, DEEP_BLUE, 0xFF0000FF.toInt())
+        fill(Box(bar.x, bar.bottom, bar.w, 1), BLACK)
+        football(Box(box.x + 1, box.y + 7, 15, 15))
+        text(title, Box(bar.x + 16, bar.y, bar.w - 32, bar.h), 17,
+            align = Align.CENTER, face = Face.HEADING, shadow = BLACK)
+    }
 }
 
 internal class NoticePage(
     turn: CareerTurn.Hub,
-    private val title: String,
-    private val copy: String,
     private val acknowledge: () -> Unit,
 ) : ManagerPage {
     private val background = turn
 
-    override fun draw(ui: RetroCanvas, game: ManagerGameView) {
+    override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
         HubPage(game.flow.showHub(background)).draw(ui, game)
-        ui.acknowledgement(title, copy, acknowledge)
+        modal(Box(160, 183, 320, 113), "PC Calcio - Formazione")
+        text("Attenzione !! Ci sono delle defezioni nell'undici iniziale.",
+            Box(168, 220, 304, 18), 13, RED)
+        text("Controlla la tua formazione.", Box(168, 234, 304, 18), 13, BLACK)
+        button(Box(299, 267, 42, 20), "Ok", click = acknowledge)
     }
 
     override fun back(game: ManagerGameView) = acknowledge()
@@ -150,20 +203,23 @@ internal class NoticePage(
 internal class TelevisionPage(private val notice: ManagerFlow.TelevisionNotice) : ManagerPage {
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
         HubPage(game.flow.showHub(notice.turn)).draw(this, game)
-        modal(Box(128, 112, 384, 256), "Diritti televisivi")
-        fill(Box(134, 117, 372, 68), PAPER)
+        targets.clear()
+        bevel(Box(128, 112, 384, 256))
+        checker(Box(133, 116, 240, 60), 0xFFDFDFDF.toInt(), 0xFFE7E7E7.toInt())
         drawable(game.illustration(R.drawable.manager_broadcast_camera), Box(134, 118, 120, 71))
         val channel = Box(344, 124, 164, 25)
         val network = Box(344, 150, 164, 26)
         fill(channel, BLACK)
-        frame(network, 0xFF004975.toInt(), GREEN)
+        fill(network, DEEP_BLUE)
+        fill(network.copy(h = 1), LIME)
         text("CANAL TV", channel, 21, align = Align.CENTER, face = Face.HEADING)
-        text("DINAMIC", network, 20, PALE, Align.CENTER, face = Face.TILE)
+        text("DINAMIC", network, 23, 0xFF6DA6AA.toInt(), Align.CENTER, face = Face.TILE)
         text("La televisione ha comprato i diritti di trasmissione della", Box(147, 203, 352, 17), 13, BLACK, bold = true)
         text("partita che disputerai.", Box(147, 223, 352, 17), 13, BLACK, bold = true)
         text("Le tue entrate aumentano di ${notice.amount / 1_000_000} milioni", Box(147, 262, 329, 20),
             16, BLACK, Align.CENTER, bold = true)
-        button(Box(384, 319, 81, 28), "Continua") { back(game) }
+        checker(Box(132, 326, 377, 15), 0xFFE8E8E8.toInt(), 0xFFF0F0F0.toInt())
+        footerControl(Box(384, 319, 81, 28), "Continua", FooterIcon.FORWARD, hit = Box(384, 319, 80, 28)) { back(game) }
     }
 
     override fun back(game: ManagerGameView) = game.arrive(notice.acknowledge())
@@ -182,24 +238,24 @@ internal class OverlayPage(
 }
 
 internal fun RetroCanvas.managerCard(game: ManagerGameView, hub: CareerTurn.Hub, b: Box) {
-    bevel(b, BLUE)
-    val width = b.w - 52
-    val label = Box(b.x + 2, b.y + 2, width, 19)
-    fill(label, BLACK)
-    text("TURNO GIOCATORE", label, 13, align = Align.CENTER, bold = true)
-    fill(Box(b.x + 2, b.y + 22, width, 22), SKY)
+    fill(b.copy(x = b.x + 3, y = b.y + 3, w = b.w - 1, h = b.h - 1), SHADOW)
+    fill(b, BLACK)
+    val width = b.w - 51
+    val label = Box(b.x + 1, b.y + 1, width, 21)
+    text("Turno di:", label, 18, align = Align.CENTER, bold = true)
+    val number = Box(b.x + 1, b.y + 22, 23, 21)
+    val manager = Box(number.right, number.y, width - number.w, number.h)
+    val club = Box(label.x, b.y + 44, width, b.h - 45)
+    val crest = Box(b.right - 50, b.y + 1, 48, 64)
+    fill(number, RED)
+    fill(manager, PAPER)
+    fill(club, SHADOW)
+    fill(crest, WHITE)
     val index = hub.participants.indexOfFirst { it.manager == hub.manager } + 1
-    text("$index", Box(b.x + 4, b.y + 22, 21, 21), 18, YELLOW, Align.CENTER, face = Face.TURN)
-    text(hub.manager.name, Box(b.x + 26, b.y + 22, width - 26, 22), 14, BLACK, Align.CENTER, bold = true, ellipsize = true)
-    text(game.club(hub.manager.clubId).name, Box(b.x + 2, b.y + 46, width, 18), 15, align = Align.CENTER, bold = true)
-    image(game.badge(hub.manager.clubId), Box(b.right - 50, b.y + 2, 48, 64))
-}
-
-internal fun RetroCanvas.confirmation(title: String, copy: String, no: () -> Unit, yes: () -> Unit) {
-    modal(Box(176, 176, 288, 128), title)
-    text(copy, Box(187, 209, 266, 34), 13, RED, Align.CENTER, bold = true)
-    button(Box(203, 265, 63, 22), "No", click = no)
-    button(Box(373, 265, 63, 22), "Si", click = yes)
+    text("$index", number, 15, align = Align.CENTER, face = Face.TURN)
+    text(hub.manager.name, manager.inset(2), 14, BLACK, Align.CENTER, bold = true, ellipsize = true)
+    text(game.club(hub.manager.clubId).name, club, 15, PAPER, Align.CENTER, bold = true)
+    image(game.badge(hub.manager.clubId), crest)
 }
 
 private class LoadCareerPage(private val listing: ManagerFlow.LoadArchive, private val savedAt: Instant? = null) : ManagerPage {
@@ -213,16 +269,16 @@ private class LoadCareerPage(private val listing: ManagerFlow.LoadArchive, priva
             accept = {
                 val request = listing.requestLoad()
                 game.show(OverlayPage(this) { canvas, _ ->
-                    canvas.confirmation("Carica", "Caricare il salvataggio ${request.slot}?",
+                    canvas.archiveConfirmation(false, "Desideri CARICARE l'archivio n. ${request.slot}?",
                         no = { game.show(LoadCareerPage(request.cancel(), savedAt)) },
                         yes = {
                             when (val loaded = request.confirm()) {
                                 is ManagerFlow.LoadArchive -> game.show(LoadCareerPage(loaded))
-                                is ManagerFlow.LoadAcknowledgement -> game.show(OverlayPage(this) { next, _ ->
-                                    next.acknowledgement("PC Calcio v1.0", "Campionato caricato.") {
+                                is ManagerFlow.LoadAcknowledgement -> game.show(OverlayPage(SetupPage(listing.returnToSetup())) { next, _ ->
+                                    next.archiveAcknowledgement {
                                         val hub = loaded.acknowledge()
                                         if (hub.restoredDefections.isEmpty()) game.arrive(hub)
-                                        else game.show(NoticePage(hub.turn, "Formazione", "Alcuni titolari non sono disponibili.") {
+                                        else game.show(NoticePage(hub.turn) {
                                             game.arrive(hub)
                                         })
                                     }
@@ -262,8 +318,8 @@ private class SaveCareerPage(
 
     private fun confirm(game: ManagerGameView, request: ManagerFlow.SaveConfirmation) {
         game.show(OverlayPage(this) { ui, _ ->
-            ui.confirmation("Memorizza", if (request.overwrite) "Sovrascrivere il salvataggio ${request.slot}?"
-                else "Memorizzare il campionato nell'archivio ${request.slot}?", no = { game.show(this) },
+            ui.archiveConfirmation(true, if (request.overwrite) "Sovrascrivere il salvataggio ${request.slot}?"
+                else "Desideri MEMORIZZARE nell'archivio n. ${request.slot}?", no = { game.show(this) },
                 yes = {
                     try {
                         when (val result = request.confirm()) {
@@ -287,14 +343,27 @@ private fun RetroCanvas.careerSlots(
     title: String, entries: List<CareerArchiveEntry>, slot: Int?, savedAt: Instant?,
     select: (Int) -> Unit, cancel: () -> Unit, accept: () -> Unit, load: Boolean = false,
 ) {
-    modal(Box(184, 125, 272, 229), title.uppercase())
+    targets.clear()
+    bevel(Box(184, 125, 272, 229))
+    val headline = Box(191, 131, 259, 19)
+    frame(headline, RED, WHITE)
+    text(if (load) "CARICAMENTO CAMPIONATO" else "MEMORIZZAZIONE CAMPIONATO",
+        headline, 13, align = Align.CENTER, bold = true, shadow = BLACK)
     val selector = Box(193, 156, 164, 16)
-    frame(selector, BLUE)
-    text("Numero archivio", selector, 12, YELLOW, Align.CENTER, bold = true)
+    val accent = if (load) 0xFF6DA6AA.toInt() else PANEL_BLUE
+    fill(selector.copy(x = selector.x + 2, y = selector.y + 2), SHADOW)
+    checker(selector, SHADOW, accent)
+    text("Numero archivio", selector, 13, YELLOW, Align.CENTER, bold = true, shadow = BLACK)
     entries.forEachIndexed { index, entry ->
-        button(Box(202 + index % 5 * 30, 182 + index / 5 * 30, 26, 24), "$index",
-            !load || entry != CareerArchiveEntry.Empty,
-            if (index == slot) 0xFFA2D324.toInt() else SKY) { select(index) }
+        val box = Box(202 + index % 5 * 30, 182 + index / 5 * 30, 26, 24)
+        val active = index == slot
+        val enabled = !load || entry != CareerArchiveEntry.Empty
+        fill(box.copy(x = box.x + 2, y = box.y + 2), BLACK)
+        fill(box, if (active || isPressed(box)) BLACK else WHITE)
+        checker(box.inset(1), if (active) LIME else 0xFF0000FF.toInt(), if (active) SKY else accent)
+        text("$index", box, 19, if (active) BLACK else WHITE, Align.CENTER,
+            face = if (index == 1) Face.TURN else Face.SCORE, shadow = if (active) WHITE else BLACK)
+        if (enabled) target(box) { select(index) } else shade(box, BLACK)
     }
     val entry = slot?.let(entries::get)
     val saved = entry as? CareerArchiveEntry.Saved
@@ -305,20 +374,37 @@ private fun RetroCanvas.careerSlots(
         CareerArchiveEntry.Empty -> "Vuoto"
         else -> ""
     }
-    archiveField(Box(193, 249, 164, 17), "Ultima registrazione", stamp?.format(archiveStamp).orEmpty())
+    val stampText = stamp?.let { "${it.format(archiveDate)}${it.year - 1900}    ${it.format(archiveTime)}" }.orEmpty()
+    archiveField(Box(193, 249, 164, 17), "Ultima registrazione", stampText, Face.SCORE)
     archiveField(Box(370, 249, 72, 17), "Campionato", if (saved != null) "MANAGER" else status)
     archiveField(Box(193, 299, 164, 17), "Giocatore", saved?.manager?.name.orEmpty())
-    archiveField(Box(370, 299, 54, 17), "Giorn.", saved?.matchday?.toString()?.padStart(2, '0').orEmpty())
-    button(Box(370, 195, 74, 19), title, slot != null, click = accept)
-    button(Box(370, 217, 74, 19), "Annulla", click = cancel)
+    archiveField(Box(370, 299, 54, 17), "Giorn.", saved?.matchday?.toString()?.padStart(2, '0').orEmpty(), Face.SCORE)
+    button(Box(370, 195, 74, 19), title, slot != null, color = FIELD_GREEN, click = accept)
+    button(Box(370, 217, 74, 19), "Annulla", color = FIELD_GREEN, click = cancel)
 }
 
-private val archiveStamp = DateTimeFormatter.ofPattern("dd/MM/uuuu  HH:mm:ss", Locale.ITALY)
+private val archiveDate = DateTimeFormatter.ofPattern("dd/MM/", Locale.ITALY)
+private val archiveTime = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ITALY)
 
-private fun RetroCanvas.archiveField(box: Box, caption: String, value: String) {
-    frame(box, BLUE)
-    text(caption, box.inset(1), 12, 0xFFA2D324.toInt(), Align.CENTER, bold = true)
+private fun RetroCanvas.archiveField(box: Box, caption: String, value: String, face: Face = Face.LABEL) {
+    fill(box, DEEP_BLUE)
+    text(caption, box.inset(1), 13, LIME, Align.CENTER, bold = true, shadow = BLACK)
     val readout = box.copy(y = box.y + 22)
-    frame(readout, BLACK)
-    text(value, readout.inset(2), 13, align = Align.CENTER, bold = true, ellipsize = true)
+    fill(readout, BLACK)
+    text(value, readout.inset(2), 13, align = Align.CENTER, face = face, ellipsize = true)
+}
+
+private fun RetroCanvas.archiveConfirmation(saving: Boolean, copy: String, no: () -> Unit, yes: () -> Unit) {
+    val box = if (saving) Box(184, 190, 272, 99) else Box(192, 190, 256, 99)
+    shade(Box(192, 132, 257, 17), BLACK)
+    modal(box, "PC Calcio - ${if (saving) "Memorizzazione" else "Caricamento"} Campionato")
+    text(copy, Box(197, 224, 246, 22), 13, RED, Align.CENTER)
+    button(Box(if (saving) 203 else 211, 260, 58, 20), "No", click = no)
+    button(Box(if (saving) 379 else 371, 260, 58, 20), "Si", click = yes)
+}
+
+private fun RetroCanvas.archiveAcknowledgement(acknowledge: () -> Unit) {
+    modal(Box(176, 190, 288, 99), "PC Calcio - Caricamento Campionato")
+    text("Campionato caricato, premi 'Ok' per continuare", Box(184, 225, 272, 21), 13, BLACK, Align.CENTER)
+    button(Box(299, 260, 42, 20), "Ok", click = acknowledge)
 }

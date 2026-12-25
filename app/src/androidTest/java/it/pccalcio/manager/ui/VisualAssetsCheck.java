@@ -16,11 +16,13 @@ import java.util.Locale;
 
 public final class VisualAssetsCheck extends Instrumentation {
     private String gameplay;
+    private boolean captureScreens;
 
     @Override
     public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
         gameplay = arguments.getString("gameplay", "");
+        captureScreens = "true".equals(arguments.getString("captureScreens"));
         start();
     }
 
@@ -36,16 +38,24 @@ public final class VisualAssetsCheck extends Instrumentation {
             }
             String check = switch (gameplay) {
                 case "true" -> {
-                    new ManagerTouchCheck(this).run();
+                    new ManagerTouchCheck(this, captureScreens).run();
                     yield "; live touch, tactics, purchase, sale listing, credit, and match report";
                 }
                 case "reload" -> {
-                    new ManagerTouchCheck(this).reload();
+                    new ManagerTouchCheck(this, captureScreens).reload();
                     yield "; cold launch, archive metadata, two-manager handoff, and home ticket prices";
                 }
                 case "finale" -> {
-                    new ManagerTouchCheck(this).finale();
+                    new ManagerTouchCheck(this, captureScreens).finale(true);
                     yield "; managed playoff, final standings, and next-season rollover";
+                }
+                case "winner" -> {
+                    new ManagerTouchCheck(this, captureScreens).finale(false);
+                    yield "; cancel and confirm lineup preflight, and outright playoff winner";
+                }
+                case "notices" -> {
+                    new ManagerTouchCheck(this, captureScreens).notices();
+                    yield "; television and lineup notices after a live match";
                 }
                 default -> "";
             };

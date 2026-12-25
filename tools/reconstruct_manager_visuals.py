@@ -648,6 +648,32 @@ def check_placements(resource):
                 f"Out-of-bounds placement: {identifier}")
 
 
+def runtime_illustrations(assets):
+    hub = read_json(assets / "visual/layout/hub.json")
+    for tile, (_, _, width, _) in hub["rectangles"].items():
+        role = tile.rsplit(".", 1)[-1]
+        size = (width - 4, 46) if role in {"classifica", "risultati"} else (width - 6, 39)
+        yield f"visual/illustrations/hub/{role}.png", size
+    yield "visual/illustrations/bonus-portrait.png", (31, 41)
+
+
+def build_runtime_art(sources, assets):
+    from manager_preview_modern_art import bonus_portrait, tile
+    from verify_manager_reference import read_verified
+
+    spec = read_json(SPEC)["approvedPreviewArtwork"]
+    for key in ("hubAtlas", "bonusPortraitSource"):
+        read_verified(sources / spec[key]["filename"], spec[key]["sha256"])
+    with (Image.open(sources / spec["hubAtlas"]["filename"]) as source,
+          Image.open(sources / spec["bonusPortraitSource"]["filename"]) as portrait):
+        atlas = source.convert("RGB")
+        for path, size in runtime_illustrations(assets):
+            target = assets / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            art = tile(atlas, target.stem, size) if target.parent.name == "hub" else bonus_portrait(portrait, size)
+            art.save(target, optimize=True)
+
+
 def check_runtime_art(assets):
     fonts = {
         "barlowcondensed": ("BarlowCondensed-Black.ttf", "BarlowCondensed-BlackItalic.ttf"),
@@ -669,13 +695,9 @@ def check_runtime_art(assets):
             path = f"{directory}/{name}"
             require((assets / path).read_bytes().startswith(b"\x00\x01\x00\x00"), f"Not a TTF: {path}")
             paths.add(path)
-    hub = read_json(assets / "visual/layout/hub.json")
-    for tile, (_, _, width, _) in hub["rectangles"].items():
-        role = tile.rsplit(".", 1)[-1]
-        path = f"visual/illustrations/hub/{role}.png"
-        expected = (2 * (width - 4), 92) if role in {"classifica", "risultati"} else (2 * (width - 6), 78)
+    for path, (width, height) in runtime_illustrations(assets):
         with Image.open(assets / path) as image:
-            require(image.format == "PNG" and image.size == expected, f"Wrong Hub illustration bounds: {path}")
+            require(image.format == "PNG" and image.size == (2 * width, 2 * height), f"Wrong illustration bounds: {path}")
             image.verify()
         paths.add(path)
     return paths
@@ -749,10 +771,13 @@ def check(assets, apk=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", type=Path, help="Local DOS reference; omit to check only")
+    parser.add_argument("--runtime-art", type=Path, help="Directory with the two pinned independent illustration sources")
     parser.add_argument("--apk", type=Path, help="Also check the exact APK asset contents")
     args = parser.parse_args()
     if args.reference:
         build(args.reference, ASSETS)
+    if args.runtime_art:
+        build_runtime_art(args.runtime_art, ASSETS)
     check(ASSETS, args.apk)
 
 

@@ -19,8 +19,8 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import it.pccalcio.domain.CareerManager
 import it.pccalcio.domain.CareerOpeningLoader
 import it.pccalcio.domain.CareerTurn
 import it.pccalcio.domain.ManagerFlow
@@ -75,7 +75,7 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
     private val ink = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val sprite = Paint()
     private val stipples = mutableMapOf<Int, BitmapShader>()
-    private val hubIllustrations = mutableMapOf<String, Bitmap>()
+    private val illustrationBitmaps = mutableMapOf<String, Bitmap>()
     private val illustrations = mutableMapOf<Int, Drawable>()
     private val targets = mutableListOf<Target>()
     private val point = FloatArray(2)
@@ -108,9 +108,9 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
     internal fun playerName(player: SeasonPlayer) =
         (surnames[player.originClubId to player.name] ?: player.name.orEmpty()).replace('\u00f7', '\u00f6')
     internal fun badge(id: Int) = "club.badge.${id.toString().padStart(2, '0')}"
-    internal fun hubIllustration(role: String) = hubIllustrations.getOrPut(role) {
-        activity.assets.open("visual/illustrations/hub/$role.png").use {
-            checkNotNull(BitmapFactory.decodeStream(it)) { "Invalid Hub illustration: $role" }
+    internal fun illustration(path: String): Bitmap = illustrationBitmaps.getOrPut(path) {
+        activity.assets.open("visual/illustrations/$path.png").use {
+            checkNotNull(BitmapFactory.decodeStream(it)) { "Invalid illustration: $path" }
         }
     }
 
@@ -137,15 +137,14 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
         }
     }
 
-    internal fun arrive(arrival: ManagerFlow.Arrival, managers: List<CareerManager> = emptyList()) {
+    internal fun arrive(arrival: ManagerFlow.Arrival, lastTurn: CareerTurn.Hub? = null) {
         show(when (arrival) {
             is ManagerFlow.Hub -> HubPage(arrival)
             is ManagerFlow.TelevisionNotice -> TelevisionPage(arrival)
-            is ManagerFlow.DefectionsNotice -> NoticePage(arrival.turn, "Formazione",
-                "Alcuni titolari non sono disponibili.") { arrive(arrival.acknowledge()) }
-            is ManagerFlow.PlayoffNotice -> PenaltiesPage(arrival, playoffReport(arrival.acknowledge(), managers))
-            is ManagerFlow.PlayoffMatchReport -> playoffReport(arrival, managers)
-            is ManagerFlow.FinalMenu -> FinalePage(arrival)
+            is ManagerFlow.DefectionsNotice -> NoticePage(arrival.turn) { arrive(arrival.acknowledge()) }
+            is ManagerFlow.PlayoffNotice -> PenaltiesPage(arrival, playoffReport(arrival.acknowledge(), lastTurn))
+            is ManagerFlow.PlayoffMatchReport -> playoffReport(arrival, lastTurn)
+            is ManagerFlow.FinalMenu -> FinalePage(arrival, lastTurn)
         })
     }
 
@@ -158,6 +157,8 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
         }
         val dialog = AlertDialog.Builder(activity).setTitle("Nome del giocatore").setView(input)
             .setNegativeButton("Annulla", null).setPositiveButton("Ok") { _, _ ->
+                activity.getSystemService(InputMethodManager::class.java)
+                    ?.hideSoftInputFromWindow(input.windowToken, 0)
                 input.text.toString().trim().takeIf(String::isNotEmpty)?.let(complete)
             }.create()
         dialog.setOnShowListener {
@@ -261,33 +262,15 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
     }
 }
 
-internal fun RetroCanvas.banner(game: ManagerGameView, turn: CareerTurn.Hub? = null) {
-    frame(Box(0, 10, 640, 33), GREEN)
-    shade(Box(1, 11, 638, 31), 0xFF739316.toInt())
-    polygon(0xFFCCE747.toInt(), 15 to 2, 50 to 6, 44 to 51, 9 to 44)
-    polygon(WHITE, 18 to 10, 42 to 13, 38 to 42, 15 to 39)
-    polygon(GREEN, 19 to 11, 41 to 14, 37 to 41, 16 to 38)
-    text("Campionato", Box(49, 12, 105, 13), 13, bold = true, shadow = BLACK)
-    text("Manager", Box(49, 24, 105, 13), 13, bold = true, shadow = BLACK)
-    turn?.let {
-        listOf(it.fixture.homeId, it.fixture.awayId).forEachIndexed { index, id ->
-            val tile = Box(168 + 148 * index, 17, 137, 19)
-            frame(tile, 0xFF557D44.toInt(), YELLOW)
-            text(game.club(id).name, tile, 11, align = Align.CENTER, bold = true, shadow = BLACK)
-        }
-        val day = Box(463, 17, 119, 19)
-        fill(day, 0xFF204A06.toInt())
-        text(if (it.isPlayoff) "SPAREGGIO" else "GIORNATA", day, 17, align = Align.CENTER, bold = true)
-        if (!it.isPlayoff) {
-            val score = Box(590, 17, 38, 19)
-            fill(score, BLUE)
-            text(it.fixture.matchday.toString(), score, 17, YELLOW, Align.CENTER, face = Face.MATCHDAY)
-        }
-    }
-}
-
 internal fun RetroCanvas.acknowledgement(title: String, copy: String, action: () -> Unit) {
     modal(Box(176, 184, 288, 111), title)
     text(copy, Box(190, 220, 260, 24), 12, RED, Align.CENTER)
     button(Box(299, 265, 42, 20), "Ok", click = action)
+}
+
+internal fun RetroCanvas.confirmation(title: String, copy: String, no: () -> Unit, yes: () -> Unit) {
+    modal(Box(176, 176, 288, 128), title)
+    text(copy, Box(187, 209, 266, 34), 13, RED, Align.CENTER, bold = true)
+    button(Box(203, 265, 63, 22), "No", click = no)
+    button(Box(373, 265, 63, 22), "Si", click = yes)
 }

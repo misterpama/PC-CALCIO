@@ -1,6 +1,7 @@
 package it.pccalcio.manager.ui
 
 import android.app.Instrumentation
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -13,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import it.pccalcio.domain.CareerArchive
 import it.pccalcio.domain.CareerArchiveEntry
 import it.pccalcio.domain.CareerArchiveLoad
@@ -29,10 +31,12 @@ import it.pccalcio.domain.TacticalZone
 import it.pccalcio.domain.TrainingArea
 import it.pccalcio.manager.MainActivity
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-class ManagerTouchCheck(private val test: Instrumentation) {
+class ManagerTouchCheck(private val test: Instrumentation, private val captureScreens: Boolean) {
     private val context = test.targetContext
     private val root = context.filesDir.toPath()
     private val opening = context.assets.open("seasons/1994-95.json").bufferedReader().use {
@@ -50,25 +54,35 @@ class ManagerTouchCheck(private val test: Instrumentation) {
         var completed = false
         try {
             launch()
+            capture("launcher")
             tap(320, 290)
+            capture("setup-empty")
             val setup = pixel(35, 64)
             gesture(380, 453, 494, 453)
             check(pixel(35, 64) == setup) { "Releasing a touch over Ritorna fired an unrelated control" }
             tap(145, 427)
             enterName("PROVA")
+            capture("setup-name")
             tap(445, 77)
+            capture("setup-club")
             tap(581, 451)
             assertViewport()
+            capture("hub-opening")
 
             tap(444, 156)
+            capture("tactics-default")
             check(pixel(315, 63) == Color.BLACK) { "Tattiche did not open from the live Hub" }
             tap(597, 365)
             tap(341, 103)
+            capture("tactics-preset")
             tap(113, 184)
+            capture("tactics-defence")
             tap(453, 364)
+            capture("tactics-attack")
             tap(592, 180)
             tap(531, 363)
             tap(391, 404)
+            capture("tactics-saved")
             tap(320, 270)
             val original = readTactic()
             check(original.matrix.position(2, TacticalPhase.ATTACK) == TacticalPosition(4, 7)) { "Annulla did not restore the attack marker" }
@@ -78,6 +92,7 @@ class ManagerTouchCheck(private val test: Instrumentation) {
             tap(70, 434)
             tap(167, 406)
             tap(391, 404)
+            capture("tactics-overwrite")
             tap(250, 312)
             check(readTactic() == original) { "Rejecting the overwrite changed the saved tactic" }
             tap(391, 404)
@@ -90,6 +105,7 @@ class ManagerTouchCheck(private val test: Instrumentation) {
 
             tap(498, 103)
             tap(536, 404)
+            capture("tactics-archive")
             val modal = pixel(140, 90)
             tap(578, 452)
             check(pixel(140, 90) == modal) { "The archive let a touch through to the return button" }
@@ -100,13 +116,18 @@ class ManagerTouchCheck(private val test: Instrumentation) {
             tap(578, 452)
 
             tap(213, 340)
-            tap(140, 145)
+            capture("sale-empty")
+            tap(140, 121)
+            capture("sale-selected")
             tap(499, 276)
+            capture("sale-listed")
             tap(320, 274)
             tap(579, 452)
             tap(534, 340)
-            tap(194, 288)
-            tap(118, 315)
+            capture("finance-away")
+            tap(226, 233)
+            tap(226, 299)
+            tap(253, 316)
             tap(579, 452)
 
             saveCareer(0)
@@ -121,40 +142,97 @@ class ManagerTouchCheck(private val test: Instrumentation) {
             check(checkNotNull(saved.finance).credit == checkNotNull(starting.finance).credit + 100_000_000) {
                 "Decisioni did not apply the confirmed loan"
             }
+            check(saved.financeDecisions.venue == null) { "Decisioni accepted a price change for the visiting club" }
 
             val listing = saved.purchaseListings.firstOrNull()
                 ?: error("The opening market was unexpectedly empty")
             val expectedPurchase = opening.career.purchase(saved, listing, listing.askingPrice) as CareerTransfer.Accepted
             tap(85, 340)
-            tap(140, 145)
-            tap(480, 344)
+            capture("purchase-empty")
+            tap(140, 121)
+            capture("purchase-selected")
+            tap(502, 307)
             tap(320, 274)
+            capture("purchase-accepted")
             tap(579, 452)
             saveCareer(0)
             val bought = (careers.load(0) as CareerArchiveLoad.Loaded).hub
             check(bought.squads.roster(1) == expectedPurchase.hub.squads.roster(1) &&
                 bought.finance == expectedPurchase.hub.finance) { "Comprare did not buy the selected player at the displayed price" }
 
-            listOf(338 to 158, 548 to 158, 184 to 190, 410 to 340)
-                .forEach { (x, y) -> tap(x, y); tap(579, 452) }
+            tap(338, 158)
+            check(pixel(501, 411) == Color.BLACK) { "Formazione populated details before selection" }
+            capture("formation")
+            tap(75, 254)
+            check(pixel(501, 411) == Color.rgb(255, 227, 32)) { "Selecting a starter did not populate the rating bars" }
+            if (captureScreens) {
+                tap(75, 320)
+                capture("formation-selected")
+                tap(75, 254)
+            }
+            tap(579, 452)
+            tap(548, 158)
+            capture("opponents")
+            if (captureScreens) {
+                tap(75, 318)
+                capture("opponents-selected")
+            }
+            tap(579, 452)
+            tap(184, 190)
+            check(!publishedScores()) { "Risultati displayed scores before the first matchday" }
+            capture("results-unpublished")
+            tap(579, 436)
+            tap(410, 340)
+            capture("cash-opening")
+            tap(579, 452)
             tap(391, 450)
-            tap(270, 351)
+            tap(270, 377)
             tap(446, 381)
             tap(560, 451)
+            capture("lineups")
             tap(580, 455)
+            check(pixel(3, 13) == Color.BLACK) { "Tapping the last player row advanced past the lineups" }
+            continueFromLineups()
             check(containsInk(108, 79, 186, 13, Color.BLACK, Color.WHITE) &&
                 containsInk(108, 101, 146, 13, Color.BLACK, Color.WHITE) &&
                 containsInk(484, 101, 130, 13, Color.BLACK, Color.WHITE)) {
                 "The match report omitted public, paid, or advertising figures"
             }
+            capture("match-report")
             tap(580, 455)
             dismissArrival()
             saveCareer(1)
             val progressed = (careers.load(1) as CareerArchiveLoad.Loaded).hub
             check(progressed.fixture.matchday == 2) { "Continuing from the report did not advance to matchday two" }
             tap(65, 191)
-            check(pixel(77, 128) == Color.BLACK) { "Classifica did not open after a published matchday" }
-            tap(579, 452)
+            check(pixel(74, 144) == Color.BLACK) { "Classifica did not open after a published matchday" }
+            capture("standings")
+            tap(579, 442)
+            capture("hub-published")
+            tap(184, 190)
+            check(!publishedScores()) { "The new matchday already displays a published score" }
+            tap(520, 170)
+            check(!publishedScores()) { "The retired results control still accepts touches" }
+            tap(418, 170)
+            check(publishedScores()) { "The left arrow did not display the published matchday" }
+            capture("results-published")
+            tap(482, 170)
+            check(!publishedScores()) { "The right arrow did not restore the unpublished matchday" }
+            tap(579, 436)
+            if (captureScreens) {
+                tap(410, 340)
+                capture("cash-published")
+                tap(579, 452)
+                tap(391, 450)
+                check(newsLamp(152)) { "Notizie did not select Mercato on entry" }
+                capture("news-market")
+                tap(270, 377)
+                check(newsLamp(228) && !newsLamp(152)) { "The Squalifiche filter did not take over the active lamp" }
+                capture("news-suspensions")
+                tap(340, 377)
+                check(newsLamp(304) && !newsLamp(228)) { "The Infortuni filter did not take over the active lamp" }
+                capture("news-injuries")
+            }
             completed = true
         } finally {
             if (!completed) removeTestArchives()
@@ -173,11 +251,14 @@ class ManagerTouchCheck(private val test: Instrumentation) {
             check(pixel(12, 64) == Color.rgb(207, 207, 207)) { "Restart did not open a blank manager setup" }
             tap(380, 452)
             tap(245, 194)
+            capture("archive-load")
             check(containsInk(199, 273, 151, 13, Color.WHITE)) {
                 "Selecting a populated slot did not display its registration timestamp"
             }
             tap(406, 204)
+            capture("archive-load-confirm")
             tap(404, 274)
+            capture("archive-load-ack")
             tap(320, 274)
             dismissArrival()
             saveCareer(2)
@@ -187,7 +268,10 @@ class ManagerTouchCheck(private val test: Instrumentation) {
                 "Explicit archive load did not restore the saved career"
             }
             tap(99, 448)
-            tap(402, 275)
+            capture("exit-confirm")
+            tap(200, 305)
+            tap(99, 448)
+            tap(440, 305)
             tap(320, 290)
             tap(145, 427)
             enterName("LAZIO TEST")
@@ -195,12 +279,15 @@ class ManagerTouchCheck(private val test: Instrumentation) {
             tap(145, 427)
             enterName("BARI TEST")
             tap(575, 310)
+            capture("setup-two-managers")
             tap(581, 451)
+            capture("handoff-away")
             saveCareer(3)
             val before = careers.entries()[3] as CareerArchiveEntry.Saved
             check(before.manager.clubId == 3) { "The away manager did not open the shared fixture" }
             tap(566, 449)
             dismissArrival()
+            capture("handoff-home")
             saveCareer(4)
             val after = careers.entries()[4] as CareerArchiveEntry.Saved
             check(after.manager.clubId == 15 && before.matchday == after.matchday) {
@@ -209,10 +296,12 @@ class ManagerTouchCheck(private val test: Instrumentation) {
             val home = (careers.load(4) as CareerArchiveLoad.Loaded).hub
             val originalPrice = checkNotNull(home.finance).venue.ticketPrice
             tap(535, 340)
-            tap(245, 206)
+            capture("finance-home")
+            tap(226, 233)
+            capture("finance-edited")
             tap(579, 452)
             tap(560, 451)
-            tap(580, 455)
+            continueFromLineups()
             tap(580, 455)
             dismissArrival()
             saveCareer(5)
@@ -227,37 +316,70 @@ class ManagerTouchCheck(private val test: Instrumentation) {
         }
     }
 
-    fun finale() {
+    fun finale(tied: Boolean) {
         check((8..9).all { careers.load(it) == CareerArchiveLoad.Empty }) { "Run the finale check with free slots 8 and 9" }
         val setup = (0..17).fold(opening.setup()) { registration, club ->
             registration.enterName("FINALE ${club + 1}").selectClub(club)
         }
-        var playoff = setup.continueCareer(9u) as CareerTurn.Hub
-        while (!playoff.isPlayoff) {
-            playoff = checkNotNull(nextHub(step(playoff))) { "The fixture seed did not reach a managed playoff" }
+        val fixtures = (if (tied) sequenceOf(9u) else (1u..96u).asSequence()).mapNotNull { seed ->
+            var turn = setup.continueCareer(seed) as CareerTurn.Hub
+            while (!turn.isPlayoff) {
+                turn = nextHub(step(turn)) ?: return@mapNotNull null
+            }
+            val kickoff = if (turn.canPassToOpponent) checkNotNull(nextHub(step(turn))) else turn
+            val outcome = step(kickoff) as? ManagerFlow.PlayoffNotice ?: return@mapNotNull null
+            if ((outcome.penalties != null) != tied) return@mapNotNull null
+            if (!tied) {
+                val warning = opening.career.play(kickoff) as? CareerPlay.ConfirmDefections ?: return@mapNotNull null
+                if (kickoff.squads.roster(kickoff.manager.clubId).none {
+                    it.position in 2..11 && it.id in warning.playerIds
+                }) return@mapNotNull null
+            }
+            Triple(turn, kickoff, outcome)
         }
-        val kickoff = if (playoff.canPassToOpponent) checkNotNull(nextHub(step(playoff))) else playoff
-        val outcome = step(kickoff) as ManagerFlow.PlayoffNotice
+        val (playoff, kickoff, outcome) = fixtures.firstOrNull() ?: error("No managed playoff fixture for the requested notice")
         try {
             careers.save(8, playoff)
-            launch()
-            tap(320, 290)
-            tap(380, 452)
-            tap(305, 224)
-            tap(406, 204)
-            tap(404, 274)
-            tap(320, 274)
+            launchArchive(8)
             dismissArrival()
+            if (tied) {
+                capture("playoff-hub")
+                for (x in listOf(85, 213, 410, 534)) {
+                    tap(x, 340)
+                    check(pixel(30, 300) == Color.rgb(16, 105, 142)) { "A disabled playoff tile left the Hub" }
+                }
+            }
             if (playoff.canPassToOpponent) startKickoff()
-            startKickoff()
+            if (tied) startKickoff() else {
+                tap(566, 449)
+                check(preflightShowing()) { "The prepared outfield preflight did not open" }
+                capture("playoff-preflight")
+                tap(208, 297)
+                check(!preflightShowing()) { "Cancelling preflight did not return to the Hub" }
+                tap(566, 449)
+                tap(432, 297)
+                val absent = kickoff.squads.roster(kickoff.manager.clubId).first { it.position in 2..11 && it.absence != null }
+                val column = if (kickoff.fixture.homeId == kickoff.manager.clubId) 92 else 344
+                check(pixel(3, 13) == Color.BLACK && !containsInk(column, 183 + (absent.position - 1) * 26, 203, 18, Color.WHITE)) {
+                    "The unavailable outfield starter was shown after preflight confirmation"
+                }
+            }
+            if (tied) capture("playoff-lineups")
+            continueFromLineups()
+            capture(if (outcome.penalties != null) "playoff-penalties" else "playoff-winner")
+            tap(320, if (tied) 290 else 274)
+            check(pixel(3, 13) == Color.rgb(134, 170, 28)) { "Confirming the playoff notice did not show the report" }
+            if (!tied) return
+            capture("playoff-report")
             tap(580, 455)
-            tap(320, if (outcome.penalties != null) 290 else 274)
-            tap(580, 455)
+            capture("final-menu")
             tap(87, 446)
-            check(pixel(77, 128) == Color.BLACK) { "The playoff did not open the final standings" }
+            check(pixel(74, 144) == Color.BLACK) { "The playoff did not open the final standings" }
+            capture("final-standings")
             tap(579, 452)
             tap(312, 446)
             dismissArrival()
+            capture("rollover")
             saveCareer(9)
             val restarted = (careers.load(9) as CareerArchiveLoad.Loaded).hub
             check(restarted.fixture.matchday == 1 && restarted.participants == kickoff.participants) {
@@ -266,6 +388,42 @@ class ManagerTouchCheck(private val test: Instrumentation) {
         } finally {
             (8..9).forEach { Files.deleteIfExists(root.resolve("careers").resolve("career-$it.pcc")) }
         }
+    }
+
+    fun notices() {
+        check(careers.load(7) == CareerArchiveLoad.Empty) { "Run the notice check with a free slot 7" }
+        val setup = opening.setup().enterName("PROVA").selectClub(1)
+        val prepared = (1u..128u).asSequence().map { setup.continueCareer(it) as CareerTurn.Hub }.firstOrNull { turn ->
+            val next = step(turn) as? ManagerFlow.TelevisionNotice
+            next?.acknowledge() is ManagerFlow.DefectionsNotice
+        } ?: error("No one-match fixture with both arrival notices")
+        try {
+            careers.save(7, prepared)
+            launchArchive(7)
+            dismissArrival()
+            startKickoff()
+            continueFromLineups()
+            tap(580, 455)
+            check(televisionShowing()) { "The next Hub did not show its television notice" }
+            capture("television")
+            tap(425, 333)
+            check(lineupNoticeShowing()) { "The lineup notice did not follow the television notice" }
+            capture("lineup-warning")
+            tap(320, 274)
+            check(!lineupNoticeShowing()) { "Acknowledging the lineup notice did not return to the Hub" }
+        } finally {
+            Files.deleteIfExists(root.resolve("careers").resolve("career-7.pcc"))
+        }
+    }
+
+    private fun launchArchive(slot: Int) {
+        launch()
+        tap(320, 290)
+        tap(380, 452)
+        tap(215 + slot % 5 * 30, 194 + slot / 5 * 30)
+        tap(406, 204)
+        tap(404, 274)
+        tap(320, 274)
     }
 
     private fun step(hub: CareerTurn.Hub): ManagerFlow.Arrival? {
@@ -288,14 +446,22 @@ class ManagerTouchCheck(private val test: Instrumentation) {
 
     private fun startKickoff() {
         tap(566, 449)
-        tap(403, 296)
+        if (preflightShowing()) tap(432, 297)
         dismissArrival()
     }
 
+    private fun continueFromLineups() = tap(320, 455)
+
     private fun dismissArrival() {
-        if (pixel(350, 161) == Color.rgb(0, 73, 117)) tap(425, 333)
-        tap(320, 274)
+        if (televisionShowing()) tap(425, 333)
+        if (lineupNoticeShowing()) tap(320, 274)
     }
+
+    private fun televisionShowing() = pixel(350, 161) == Color.rgb(0, 73, 117)
+    private fun lineupNoticeShowing() = pixel(165, 188) == Color.rgb(207, 207, 207) &&
+        pixel(165, 225) == Color.rgb(207, 207, 207)
+    private fun preflightShowing() = pixel(165, 169) == Color.rgb(207, 207, 207) &&
+        pixel(165, 198) == Color.rgb(207, 207, 207)
 
     private fun removeTestArchives() {
         Files.deleteIfExists(root.resolve("tactics").resolve("tactic-0.pct"))
@@ -311,6 +477,9 @@ class ManagerTouchCheck(private val test: Instrumentation) {
 
     private fun enterName(name: String) {
         val automation = test.uiAutomation
+        val service = automation.serviceInfo
+        service.flags = service.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        automation.serviceInfo = service
         var field: AccessibilityNodeInfo? = null
         await {
             field = automation.rootInActiveWindow?.let { find(it) { node -> node.className == "android.widget.EditText" } }
@@ -326,7 +495,10 @@ class ManagerTouchCheck(private val test: Instrumentation) {
             ok != null
         }
         check(checkNotNull(ok).performAction(AccessibilityNodeInfo.ACTION_CLICK))
-        await { view.hasWindowFocus() && barsHidden() }
+        await {
+            view.hasWindowFocus() && barsHidden() &&
+                automation.windows.none { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        }
         test.waitForIdleSync()
     }
 
@@ -344,10 +516,46 @@ class ManagerTouchCheck(private val test: Instrumentation) {
     private fun saveCareer(slot: Int) {
         tap(233, 448)
         tap(215 + slot % 5 * 30, 194 + slot / 5 * 30)
+        if (slot == 1) capture("archive-save")
         tap(406, 204)
+        if (slot == 1) capture("archive-save-confirm")
         tap(402, 275)
         tap(406, 226)
     }
+
+    private fun capture(name: String) {
+        if (!captureScreens) return
+        val directory = root.resolve("visual-review")
+        Files.createDirectories(directory)
+        if (Build.VERSION.SDK_INT < 29 || !view.isHardwareAccelerated) {
+            error("Device capture requires a hardware frame callback")
+        }
+        val committed = CountDownLatch(1)
+        test.runOnMainSync {
+            view.viewTreeObserver.registerFrameCommitCallback { committed.countDown() }
+            view.invalidate()
+        }
+        check(committed.await(10, TimeUnit.SECONDS)) { "No rendered frame for $name" }
+        val image = checkNotNull(test.uiAutomation.takeScreenshot()) { "Could not capture $name" }
+        try {
+            val (left, top) = screen(0, 0)
+            val (right, bottom) = screen(640, 480)
+            check(left >= 0 && top >= 0 && right <= image.width && bottom <= image.height) {
+                "Viewport for $name is outside the ${image.width}x${image.height} frame"
+            }
+            Files.write(directory.resolve("$name.bounds"), "$left $top $right $bottom".toByteArray())
+            Files.newOutputStream(directory.resolve("$name.png")).use {
+                check(image.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Could not write $name" }
+            }
+        } finally {
+            image.recycle()
+        }
+    }
+
+    private fun publishedScores() = containsInk(251, 186, 26, 18, Color.rgb(207, 207, 207)) ||
+        containsInk(251, 186, 26, 18, Color.WHITE)
+
+    private fun newsLamp(x: Int) = containsInk(x + 2, 374, 10, 9, Color.rgb(239, 32, 0))
 
     private fun containsInk(x: Int, y: Int, width: Int, height: Int, vararg colors: Int): Boolean {
         val (left, top) = screen(x, y)

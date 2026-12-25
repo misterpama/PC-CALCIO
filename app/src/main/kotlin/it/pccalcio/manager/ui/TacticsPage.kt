@@ -26,8 +26,10 @@ internal class TacticsPage(
         val art = game.tacticsArt
         val selected = editor.selectedStarter
         banner(game, hub)
-        managerCard(game, hub, art.box("managerCard"))
         val players = hub.squads.roster(hub.manager.clubId).associateBy(SeasonPlayer::position)
+        val ratings = (1..11).mapNotNull { players[it]?.rating }
+        squadCard(game, art.box("managerCard"), hub.manager.clubId, hub.manager.name,
+            ratings.takeIf { it.isNotEmpty() }?.average()?.toInt())
         val roster = art.box("roster")
         bevel(roster, WHITE)
         rosterHeading(roster.x + 2, roster.y + 2, roster.w - 4, 19)
@@ -292,27 +294,38 @@ internal fun RetroCanvas.drawTacticalPitch(game: ManagerGameView, box: Box, zone
     if (zone != null) savedClip(zone) { bitmap(game.highlightedPitch, box) }
 }
 
-internal fun RetroCanvas.rosterHeading(x: Int, y: Int, width: Int, height: Int) {
-    val cells = rosterCells(Box(x, y, width, height))
-    listOf("N.", "GIOCATORE", "VE", "RE", "AG", "QU", "EN", "ME", "POS.").zip(cells).forEach { (label, box) ->
+internal fun RetroCanvas.rosterHeading(x: Int, y: Int, width: Int, height: Int, showSlot: Boolean = true) {
+    val cells = rosterCells(Box(x, y, width, height), showSlot)
+    val labels = listOf("N.", "GIOCATORE", "VE", "RE", "AG", "QU", "EN", "ME", "POS.")
+    labels.zip(cells).filter { it.second.w > 0 }.forEach { (label, box) ->
         frame(box, if (label == "GIOCATORE" || label == "POS.") 0xFF188614.toInt() else 0xFF186914.toInt())
         text(label, box.inset(1), 12, align = Align.CENTER, shadow = BLACK, face = Face.LABEL)
     }
 }
 
-private fun rosterCells(box: Box): List<Box> {
-    val statWidth = (box.w / 14).coerceAtMost(20)
-    val widths = listOf(22, box.w - 51 - 6 * statWidth) + List(6) { statWidth } + 29
+private fun rosterCells(box: Box, showSlot: Boolean): List<Box> {
+    val slotWidth = if (showSlot) 22 else 0
+    val statWidth = ((box.w + if (showSlot) 0 else 22) / 14).coerceAtMost(20)
+    val widths = listOf(slotWidth, box.w - slotWidth - 29 - 6 * statWidth) + List(6) { statWidth } + 29
     var left = box.x
     return widths.map { width -> Box(left, box.y, width, box.h).also { left += width } }
 }
 
-internal fun RetroCanvas.rosterRow(game: ManagerGameView, box: Box, slot: Int, player: SeasonPlayer?, selected: Boolean) {
-    val cells = rosterCells(box)
+internal fun RetroCanvas.rosterRow(
+    game: ManagerGameView, box: Box, slot: Int, player: SeasonPlayer?, selected: Boolean,
+    showSlot: Boolean = true, statistics: Int = BLUE, selection: Int = SKY, selectedNameInk: Int = BLACK,
+) {
+    val cells = rosterCells(box, showSlot)
     fill(box, BLACK)
-    fill(cells[0].inset(1), BLUE)
-    if (slot <= 11) shade(cells[0].inset(1), 0xFF186914.toInt())
-    text("$slot", cells[0].inset(1), 12, if (slot <= 11) WHITE else SKY, Align.CENTER, face = Face.TILE)
+    if (showSlot) {
+        fill(cells[0].inset(1), BLUE)
+        when (slot) {
+            in 1..11 -> shade(cells[0].inset(1), DARK_GREEN)
+            in 12..16 -> Unit
+            else -> shade(cells[0].inset(1), BLACK)
+        }
+        text("$slot", cells[0].inset(1), 12, if (slot <= 11) WHITE else SKY, Align.CENTER, face = Face.TILE)
+    }
     val role = player?.coaching?.role
     val background = if (selected) WHITE else when (role) {
         PlayerRole.GOALKEEPER -> WHITE
@@ -320,20 +333,27 @@ internal fun RetroCanvas.rosterRow(game: ManagerGameView, box: Box, slot: Int, p
         PlayerRole.FORWARD -> SKY
         null -> BLUE
     }
-    fill(cells[1].inset(1), background)
-    fill(cells.last().inset(1), background)
+    listOf(cells[1].inset(1), cells.last().inset(1)).forEach {
+        when {
+            selected -> fill(it, background)
+            role == PlayerRole.GOALKEEPER -> checker(it, background, PALE)
+            role == PlayerRole.MIDFIELDER -> checker(it, background, SKY)
+            else -> fill(it, background)
+        }
+    }
     val skills = player?.skills
     listOf(skills?.speed, skills?.endurance, skills?.agility, skills?.quality, player?.energy, player?.rating)
         .zip(cells.subList(2, 8)).forEach { (value, cell) ->
-            fill(cell.inset(1), if (selected) SKY else BLUE)
+            fill(cell.inset(1), if (selected) selection else statistics)
             if (player == null) shade(cell.inset(1), BLACK)
             text(value?.toString().orEmpty(), cell.inset(1), 11, WHITE, Align.CENTER, shadow = BLACK, face = Face.TILE)
         }
     if (player == null) return
     val names = cells[1]
     if (player.foreign) oval(Box(names.x + 4, names.y + (names.h - 5) / 2, 5, 5), RED)
-    text(game.playerName(player), Box(names.x + 10, names.y, names.w - 12, names.h), 14, BLACK,
-        face = Face.LABEL, ellipsize = true)
+    val nameColor = if (selected) selectedNameInk else BLACK
+    text(game.playerName(player), Box(names.x + 9, names.y, names.w - 11, names.h), 14, nameColor,
+        face = Face.LABEL, ellipsize = true, shadow = BLACK.takeIf { nameColor != BLACK })
     val status = cells.last()
     when (player.absence?.cause) {
         AbsenceCause.RED_CARD -> frame(Box(status.x + 10, status.y + 3, 8, 10), RED)

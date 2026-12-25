@@ -82,6 +82,11 @@ internal class RetroCanvas(
         shape.shader = null
     }
 
+    fun checker(b: Box, background: Int, foreground: Int) {
+        fill(b, background)
+        shade(b, foreground)
+    }
+
     fun savedClip(box: Box, draw: () -> Unit) {
         val saved = canvas.save()
         canvas.clipRect(box.rect())
@@ -100,7 +105,7 @@ internal class RetroCanvas(
         image.draw(canvas)
     }
 
-    fun polygon(color: Int, vararg points: Pair<Int, Int>) {
+    fun polygon(color: Int, vararg points: Pair<Int, Int>, outline: Int? = null) {
         val path = Path().apply {
             moveTo(points.first().first.toFloat(), points.first().second.toFloat())
             points.drop(1).forEach { (x, y) -> lineTo(x.toFloat(), y.toFloat()) }
@@ -108,12 +113,25 @@ internal class RetroCanvas(
         }
         shape.color = color
         canvas.drawPath(path, shape)
+        outline?.let {
+            shape.color = it
+            shape.style = Paint.Style.STROKE
+            shape.strokeWidth = 1f
+            canvas.drawPath(path, shape)
+            shape.style = Paint.Style.FILL
+        }
+    }
+
+    fun line(x1: Int, y1: Int, x2: Int, y2: Int, color: Int) {
+        shape.color = color
+        shape.strokeWidth = 1f
+        canvas.drawLine(x1 + 0.5f, y1 + 0.5f, x2 + 0.5f, y2 + 0.5f, shape)
     }
 
     fun text(
         value: String, b: Box, size: Int, color: Int = WHITE, align: Align = Align.LEFT,
         bold: Boolean = false, shadow: Int? = null, face: Face = if (bold) Face.LABEL else Face.COPY,
-        ellipsize: Boolean = false,
+        ellipsize: Boolean = false, outline: Int? = null,
     ) {
         ink.textSize = size.toFloat()
         ink.typeface = fonts[face]
@@ -131,6 +149,13 @@ internal class RetroCanvas(
             shadow?.let {
                 ink.color = it
                 canvas.drawText(display, x + 1, baseline + 1, ink)
+            }
+            outline?.let {
+                ink.color = it
+                ink.style = Paint.Style.STROKE
+                ink.strokeWidth = 2f
+                canvas.drawText(display, x, baseline, ink)
+                ink.style = Paint.Style.FILL
             }
             ink.color = color
             canvas.drawText(display, x, baseline, ink)
