@@ -6,6 +6,9 @@ data class PlayerAbsence(val cause: AbsenceCause, val startRound: Int, val durat
     init {
         require(startRound >= 0 && duration > 0)
     }
+
+    fun remainingMatchdays(completedMatchdays: Int): Int =
+        (duration - (completedMatchdays - 1 - startRound).coerceAtLeast(0)).coerceAtLeast(0)
 }
 
 data class PlayerSkills(val speed: Int, val endurance: Int, val agility: Int, val quality: Int) {
@@ -40,7 +43,7 @@ data class SeasonPlayer(
     val energy: Int? get() = coaching?.selectionFactor
 
     internal fun afterRound(round: Int): SeasonPlayer {
-        val remaining = absence?.takeIf { round - it.startRound < it.duration }
+        val remaining = absence?.takeIf { it.remainingMatchdays(round + 1) > 0 }
         return if (remaining == null && accumulatedYellows >= 5) {
             copy(absence = PlayerAbsence(AbsenceCause.ACCUMULATED_YELLOWS, round, 1),
                 accumulatedYellows = accumulatedYellows - 5)

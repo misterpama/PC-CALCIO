@@ -36,7 +36,7 @@ internal class TacticsPage(
         rosterHeading(roster.x + 2, roster.y + 2, roster.w - 4, 19)
         (1..11).forEach { slot ->
             val row = Box(roster.x + 2, roster.y + 21 + (slot - 1) * 16, roster.w - 4, 16)
-            rosterRow(game, row, slot, players[slot], selected == slot)
+            rosterRow(game, row, slot, players[slot], selected == slot, hub.progress.completedMatchdays)
             if (players[slot] != null) target(row) { edit(game) { selectStarter(slot) } }
         }
         drawTraining(game)
@@ -339,7 +339,7 @@ private fun rosterCells(box: Box, showSlot: Boolean): List<Box> {
 }
 
 internal fun RetroCanvas.rosterRow(
-    game: ManagerGameView, box: Box, slot: Int, player: SeasonPlayer?, selected: Boolean,
+    game: ManagerGameView, box: Box, slot: Int, player: SeasonPlayer?, selected: Boolean, completedMatchdays: Int,
     showSlot: Boolean = true, statistics: Int = BLUE, selection: Int = SKY, selectedNameInk: Int = BLACK,
 ) {
     val cells = rosterCells(box, showSlot)
@@ -382,10 +382,11 @@ internal fun RetroCanvas.rosterRow(
     text(game.playerName(player), Box(names.x + 9, names.y, names.w - 11, names.h), 14, nameColor,
         face = Face.LABEL, ellipsize = true, shadow = BLACK.takeIf { nameColor != BLACK })
     val status = cells.last()
-    when (player.absence?.cause) {
+    val absence = player.absence
+    when (absence?.cause) {
         AbsenceCause.RED_CARD -> frame(Box(status.x + 10, status.y + 3, 8, 10), RED)
         AbsenceCause.DOUBLE_YELLOW -> listOf(5, 16).forEach { frame(Box(status.x + it, status.y + 3, 8, 10), YELLOW) }
-        AbsenceCause.INJURY -> text("+", status, 14, RED, Align.CENTER, bold = true)
+        AbsenceCause.INJURY -> injuryStatus(status, absence.remainingMatchdays(completedMatchdays))
         AbsenceCause.ACCUMULATED_YELLOWS -> frame(Box(status.x + 10, status.y + 3, 8, 10), YELLOW)
         null -> {
             val label = when (role) {
@@ -395,7 +396,22 @@ internal fun RetroCanvas.rosterRow(
                 PlayerRole.FORWARD -> "ATT"
                 null -> ""
             }
+
             text(label, status, 12, BLACK, Align.CENTER, bold = true)
         }
     }
+}
+
+private fun RetroCanvas.injuryStatus(box: Box, remaining: Int) {
+    val panel = box.inset(1)
+    val crossWidth = 13
+    fill(panel, BLUE)
+    fill(panel.copy(w = crossWidth), WHITE)
+    val x = panel.x + 6
+    val y = panel.y + panel.h / 2
+    val red = 0xFFF30000.toInt()
+    fill(Box(x - 1, y - 5, 3, 11), red)
+    fill(Box(x - 4, y - 1, 9, 3), red)
+    text(remaining.toString(), Box(panel.x + crossWidth, panel.y, panel.w - crossWidth, panel.h),
+        12, WHITE, Align.CENTER, face = Face.TILE)
 }

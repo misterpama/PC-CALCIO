@@ -39,7 +39,8 @@ internal class PurchasePage(
             if (listing == null || player == null) return@marketRows
             val active = completion == null && listing == selected
             fill(row.copy(h = row.h + 1), BLACK)
-            rosterRow(game, row.copy(w = row.w - 61), index + 1, player, active, showSlot = false, statistics = INDIGO)
+            rosterRow(game, row.copy(w = row.w - 61), index + 1, player, active, hub.progress.completedMatchdays,
+                showSlot = false, statistics = INDIGO)
             marketValue(row, player, listing.askingPrice, active)
             if (completion == null) target(row) { game.show(PurchasePage(hub, listing)) }
             else shade(row, BLACK)
@@ -118,7 +119,8 @@ internal class SalePage(
         marketRows(Box(5, 63, 355, 404), "VENDITA GIOCATORE", MARKET_TEAL, first, 22) { index, row ->
             val item = roster[index + 1]
             val active = item != null && item.id == listing?.playerId
-            rosterRow(game, row.copy(w = row.w - 61), index + 1, item, active, statistics = INDIGO, selectedNameInk = YELLOW)
+            rosterRow(game, row.copy(w = row.w - 61), index + 1, item, active, hub.progress.completedMatchdays,
+                statistics = INDIGO, selectedNameInk = YELLOW)
             marketValue(row, item, item?.transferValue, active)
             if (item != null && item.transferValue != null) target(row) {
                 game.show(SalePage(game.opening.career.toggleSaleListing(hub, item.id), initialPlayer, first))

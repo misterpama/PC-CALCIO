@@ -551,11 +551,30 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(320, 274)
             tap(579, 452)
             saveCareer(slot)
-            val changed = (careers.load(slot) as CareerArchiveLoad.Loaded).hub.squads.roster(1)
+            val updated = (careers.load(slot) as CareerArchiveLoad.Loaded).hub
+            val changed = updated.squads.roster(1)
             check(changed.single { it.position == suspended.position }.id == replacement.id &&
                 changed.single { it.position == replacement.position } == suspended.copy(position = replacement.position)) {
                 "Formazione did not retain the replacement and the suspended player's absence"
             }
+            val injured = changed.first { it.position in 2..11 && it.absence?.cause == AbsenceCause.INJURY }
+            val fitReserve = changed.first { it.position in 12..16 && it.absence == null && !it.goalkeeper && !it.foreign }
+            val injury = checkNotNull(injured.absence)
+            val remaining = injury.remainingMatchdays(updated.progress.completedMatchdays)
+            val injuryRow = 86 + (injured.position - 1) * 16
+            val benchRow = 280 + (fitReserve.position - 12) * 16
+            tap(338, 158)
+            assertInjuryBadge(injuryRow, remaining)
+            capture("formation-injury-countdown")
+            tap(75, injuryRow + 8)
+            tap(75, benchRow + 8)
+            assertInjuryBadge(benchRow, remaining)
+            capture("formation-injured-starter-replaced")
+            tap(579, 452)
+            saveCareer(slot)
+            val finalRoster = (careers.load(slot) as CareerArchiveLoad.Loaded).hub.squads.roster(1)
+            check(finalRoster.single { it.position == injured.position }.id == fitReserve.id &&
+                finalRoster.single { it.position == fitReserve.position } == injured.copy(position = fitReserve.position))
         } finally {
             deleteCareerSlot(slot)
         }
@@ -1388,6 +1407,14 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         check(Color.blue(panel) < 105 && Color.red(leather) > 205 && Color.green(leather) > 205) {
             "Expected contrasting leather panels on the football at ($x, $y)"
         }
+    }
+
+    private fun assertInjuryBadge(rowY: Int, remaining: Int) {
+        check(pixel(275, rowY + 8) == 0xFFF30000.toInt() && pixel(270, rowY + 2) == WHITE) {
+            "Formazione did not show a red medical cross on white"
+        }
+        assertRenderedText(remaining.toString(), Box(283, rowY + 1, 14, 14), 12, Face.TILE, WHITE,
+            Align.CENTER, background = BLUE, inkChannel = Color::red)
     }
 
     private fun containsInk(x: Int, y: Int, width: Int, height: Int, vararg colors: Int): Boolean {

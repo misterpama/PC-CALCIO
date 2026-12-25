@@ -97,7 +97,7 @@ internal class FormationPage(
 
     private fun RetroCanvas.formationRow(game: ManagerGameView, box: Box, slot: Int, player: SeasonPlayer?) {
         val picked = selection?.takeIf(Selection::pendingSwap)?.playerId
-        rosterRow(game, box, slot, player, player != null && player.id == picked)
+        rosterRow(game, box, slot, player, player != null && player.id == picked, hub.progress.completedMatchdays)
         if (player != null) target(box) {
             when (picked) {
                 null -> game.show(FormationPage(hub, Selection(player.id, pendingSwap = true), firstReserve))
@@ -129,7 +129,7 @@ internal class OpponentsPage(
             side.starters.forEach { player ->
                 val row = Box(10, y + 21 + (player.position - 1) * 16, 288, 16)
                 rosterRow(game, row, player.position, player, highlighted == (side.clubId to player.position),
-                    selection = 0xFF2C3C8E.toInt())
+                    hub.progress.completedMatchdays, selection = 0xFF2C3C8E.toInt())
                 target(row) {
                     game.show(OpponentsPage(hub, inspection.select(side.clubId, player.position), side.clubId to player.position))
                 }

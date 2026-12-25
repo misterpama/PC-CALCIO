@@ -171,6 +171,24 @@ class RegularSeasonTest {
         assertEquals(FormationReadiness.Ready, replacement.squads.formation(0))
     }
 
+    @Test
+    fun `a benched injured starter keeps the countdown until he recovers`() {
+        val injury = PlayerAbsence(AbsenceCause.INJURY, startRound = 4, duration = 3)
+        val players = (1..12).map { slot ->
+            SeasonPlayer(slot, slot, 60, absence = injury.takeIf { slot == 8 }, goalkeeper = slot == 1)
+        }
+        val squads = SeasonSquads(mapOf(0 to players))
+        val changed = (squads.swapPositions(0, 12, 8) as FormationSwap.Accepted).squads
+        for ((day, remaining) in listOf(5 to 3, 6 to 2, 7 to 1)) {
+            val player = changed.recoverAfterMatchday(day).roster(0).single { it.id == 8 }
+            assertEquals(12, player.position)
+            assertEquals(remaining, player.absence?.remainingMatchdays(day))
+        }
+        val recovered = changed.recoverAfterMatchday(8)
+        assertEquals(null, recovered.roster(0).single { it.id == 8 }.absence)
+        assertEquals(FormationReadiness.Ready, recovered.formation(0))
+    }
+
     private fun LeagueFixture.matchInput(): MatchInput =
         MatchInput(MatchLineup(homeId, emptyList()), MatchLineup(awayId, emptyList()), matchday - 1)
 
