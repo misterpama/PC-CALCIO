@@ -131,14 +131,21 @@ internal enum class Direction(val rotation: (Int, Int) -> Pair<Int, Int>) {
     DOWN({ x, y -> -y to x }), UP({ x, y -> y to -x });
 }
 
-internal fun RetroCanvas.arrowControl(box: Box, direction: Direction, enabled: Boolean, activate: () -> Unit) {
+internal fun RetroCanvas.arrowControl(
+    box: Box, direction: Direction, enabled: Boolean, alwaysShowArrow: Boolean = false, activate: () -> Unit,
+) {
     if (enabled && isPressed(box)) frame(box, WORKSPACE) else bevel(box)
     val cx = box.x + box.w / 2
     val cy = box.y + box.h / 2
     val arrow = listOf(5 to 0, -1 to -5, -1 to -2, -5 to -2, -5 to 3, -1 to 3, -1 to 6)
-    polygon(if (enabled) SHADOW else WORKSPACE, *arrow.map { (x, y) ->
+    val ink = when {
+        alwaysShowArrow -> BLACK
+        enabled -> SHADOW
+        else -> WORKSPACE
+    }
+    polygon(ink, *arrow.map { (x, y) ->
         val (dx, dy) = direction.rotation(x, y)
         cx + dx to cy + dy
     }.toTypedArray())
-    if (enabled) target(box, activate) else shade(box.inset(1), SHADOW)
+    if (enabled) target(box, activate) else if (!alwaysShowArrow) shade(box.inset(1), SHADOW)
 }

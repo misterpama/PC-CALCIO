@@ -144,7 +144,7 @@ internal class SalePage(
 
     private fun resolve(game: ManagerGameView, accepted: Boolean) {
         val (next, message) = when (val result = game.opening.career.resolveSale(hub, accepted)) {
-            is CareerTransfer.Accepted -> SalePage(result.hub) to "${result.record.player.name.orEmpty()} ceduto."
+            is CareerTransfer.Accepted -> SalePage(result.hub) to "${result.record.player.name.orEmpty().displayPlayerGlyphs()} ceduto."
             is CareerTransfer.Declined -> SalePage(result.hub, initialPlayer, first) to "Offerta rifiutata."
             is CareerTransfer.Offered -> SalePage(result.hub, initialPlayer, first) to "Offerta registrata."
             is CareerTransfer.Rejected -> this to result.issue.copyText()
@@ -159,8 +159,8 @@ internal class SalePage(
             return
         }
         val roster = hub.squads.roster(hub.manager.clubId).associateBy(SeasonPlayer::id)
-        val name = roster[initialPlayer ?: listing]?.name.orEmpty()
-        val replacement = if (initialPlayer != null) roster[listing]?.name else null
+        val name = roster[initialPlayer ?: listing]?.name.orEmpty().displayPlayerGlyphs()
+        val replacement = if (initialPlayer != null) roster[listing]?.name?.displayPlayerGlyphs() else null
         val message = when {
             listing == null -> "\u00e8 stato eliminato dalla lista delle vendite."
             replacement != null -> "\u00e8 stato sostituito nella lista delle vendite da"
@@ -332,7 +332,7 @@ private fun CareerNews.copyText(game: ManagerGameView): Pair<String, String> {
             null -> value
         }
     }
-    return "$club - ${playerName.orEmpty()}" to action
+    return "$club - ${playerName.orEmpty().displayPlayerGlyphs()}" to action
 }
 
 internal fun ManagerGameView.message(returnTo: ManagerPage, title: String, message: String) {

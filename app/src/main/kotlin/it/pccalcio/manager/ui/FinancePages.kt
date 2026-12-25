@@ -204,7 +204,7 @@ internal class FinancePage(
         val ranks = hub.standings().rows.associate { it.standing.clubId to it.standing.rank }
         listOf(hub.fixture.homeId, hub.fixture.awayId).forEachIndexed { index, club ->
             val x = 183 + index * 133
-            val manager = hub.participants.firstOrNull { it.manager.clubId == club }?.manager?.name ?: game.club(club).coach
+            val manager = hub.participants.firstOrNull { it.manager.clubId == club }?.manager?.name ?: "COMPUTER"
             val lines = listOf(if (index == 0) "IN CASA" else "OSPITE", game.club(club).name,
                 manager, ranks[club]?.let { "POSIZIONE: $it" }.orEmpty())
             val colors = listOf(FINANCE_INDIGO to WHITE, DARK_GREEN to YELLOW, BLACK to WHITE, WHITE to SHADOW)

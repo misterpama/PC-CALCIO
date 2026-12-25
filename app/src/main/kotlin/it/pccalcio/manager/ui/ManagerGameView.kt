@@ -38,7 +38,20 @@ internal interface ManagerPage {
     fun back(game: ManagerGameView)
 }
 
-internal data class ClubLabel(val name: String, val stadium: String, val coach: String, val capacity: Int)
+internal data class ClubLabel(val name: String, val stadium: String, val capacity: Int)
+
+// The opening data preserves these DOS player bytes as CP437 characters.
+private val playerGlyphs = mapOf(
+    '\u00df' to '\u00e1', '\u00f7' to '\u00f6', '\u0398' to '\u00e9', '\u03c6' to '\u00ed',
+    '\u2264' to '\u00f3', '\u2265' to '\u00f2', '\u2553' to '\u00d6',
+)
+
+internal fun String.displayPlayerGlyphs(): String {
+    if (none(playerGlyphs::containsKey)) return this
+    return buildString(length) {
+        for (glyph in this@displayPlayerGlyphs) append(playerGlyphs[glyph] ?: glyph)
+    }
+}
 
 class ManagerGameView(private val activity: Activity) : View(activity) {
     internal val assets = ManagerVisualAssets(activity.assets)
@@ -55,7 +68,7 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
         (0 until teams.length()).associate { index ->
             val team = teams.getJSONObject(index)
             team.getInt("id") to ClubLabel(team.getString("name"), team.optString("stadiumName", ""),
-                team.optString("coach", ""), team.optInt("stadiumCapacity"))
+                team.optInt("stadiumCapacity"))
         }
     }
     private val surnames = buildMap<Pair<Int?, String?>, String> {
@@ -112,7 +125,7 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
         null
     }
     internal fun playerName(player: SeasonPlayer) =
-        (surnames[player.originClubId to player.name] ?: player.name.orEmpty()).replace('\u00f7', '\u00f6')
+        (surnames[player.originClubId to player.name] ?: player.name.orEmpty()).displayPlayerGlyphs()
     internal fun illustration(path: String): Bitmap = illustrationBitmaps.getOrPut(path) {
         activity.assets.open("visual/illustrations/$path.png").use {
             checkNotNull(BitmapFactory.decodeStream(it)) { "Invalid illustration: $path" }

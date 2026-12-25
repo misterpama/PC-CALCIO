@@ -68,7 +68,7 @@ private class MatchLineupsPage(
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
         fill(Box(0, 0, 640, 480), BLACK)
         managerGoldTitle(Box(167, 3, 306, 61), 55)
-        text(if (hub.isPlayoff) "Campo Neutro" else game.club(hub.fixture.homeId).stadium,
+        text(if (hub.isPlayoff) "Campo Neutral" else game.club(hub.fixture.homeId).stadium,
             Box(190, 153, 260, 27), 17, align = Align.CENTER, bold = true)
         lineups.forEachIndexed { index, (club, players) ->
             val home = index == 0
@@ -78,10 +78,7 @@ private class MatchLineupsPage(
             val coach = Box(if (home) 72 else 388, 123, 180, 34)
             fill(coach, 0xFF211603.toInt())
             shade(coach, 0xFF4B3009.toInt())
-            val name = game.club(club).coach.ifBlank {
-                hub.participants.firstOrNull { it.manager.clubId == club }?.manager?.name ?: game.club(club).name
-            }
-            text(name, coach.inset(2), 17, PAPER, Align.CENTER, bold = true, ellipsize = true)
+            text(managerClubVisual(club).coach, coach.inset(2), 17, PAPER, Align.CENTER, bold = true, ellipsize = true)
             players.forEach { player ->
                 val y = 183 + (player.position - 1) * 26
                 text(player.position.toString(), Box(if (home) 52 else 562, y, 25, 16), 14,
@@ -207,8 +204,10 @@ internal class MatchReportPage(
             polygon(YELLOW, (x + 3) to 228, (x + 14) to 223, (x + 21) to 241, (x + 10) to 246)
             polygon(RED, (x + 23) to 223, (x + 34) to 227, (x + 28) to 245, (x + 17) to 241)
         } else football(Box(x + 3, 222, 24, 24))
-        arrowControl(Box(scroll + 1, 233, 15, 16), Direction.UP, top > 0) { shift(game, column, -1) }
-        arrowControl(Box(scroll + 1, 341, 15, 16), Direction.DOWN, top + 9 < rows.size) { shift(game, column, 1) }
+        arrowControl(Box(scroll + 1, 233, 15, 16), Direction.UP, top > 0, alwaysShowArrow = true) { shift(game, column, -1) }
+        arrowControl(Box(scroll + 1, 341, 15, 16), Direction.DOWN, top + 9 < rows.size, alwaysShowArrow = true) {
+            shift(game, column, 1)
+        }
         repeat(9) { index ->
             val y = 250 + index * 12
             fill(Box(x + 1, y, names - 1, 11), PAPER)
@@ -282,14 +281,6 @@ internal fun ManagerGameView.playoffReport(screen: ManagerFlow.PlayoffMatchRepor
     }
 }
 
-private val championshipCaptions = listOf(
-    "A.C." to "MILAN", "JUVENTUS" to "TORINO", "SAMPDORIA" to "U.C.", "S.S." to "LAZIO",
-    "PARMA" to "A.C.", "S.S.C." to "NAPOLI", "A.S." to "ROMA", "TORINO" to "CALCIO",
-    "FOGGIA" to "CALCIO", "CREMONESE" to "U.S.", "GENOA" to "1893", "CAGLIARI" to "CALCIO",
-    "INTER MILANO" to "F.C.", "REGGIANA" to "A.C.", "A.C." to "FIORENTINA", "A.S." to "BARI",
-    "BRESCIA" to "CALCIO", "PADOVA" to "CALCIO",
-)
-
 internal class FinalePage(private val menu: ManagerFlow.FinalMenu, private val lastTurn: CareerTurn.Hub?) : ManagerPage {
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
         val champion = menu.champion
@@ -299,15 +290,18 @@ internal class FinalePage(private val menu: ManagerFlow.FinalMenu, private val l
         checker(title, winnerGreen, 0xFF0000F7.toInt())
         text("ALBO D'ORO", title, 28, YELLOW, Align.CENTER, face = Face.HEADING, shadow = BLACK)
         val ribbon = Box(65, 23, 190, 310)
+        val club = managerClubVisual(champion.clubId)
         drawable(game.illustration(R.drawable.manager_finale_ribbon), ribbon)
+        val fill = game.illustration(R.drawable.manager_finale_ribbon_fill)
+        fill.setTint(BLACK or club.ribbonBaseRgb)
+        drawable(fill, ribbon)
         val stripe = game.illustration(R.drawable.manager_finale_ribbon_stripe)
-        stripe.setTint(if (champion.clubId == 3) 0xFF24A3DF.toInt() else 0xFF232321.toInt())
+        stripe.setTint(BLACK or club.ribbonStripeRgb)
         drawable(stripe, ribbon)
         crest(champion.clubId, Box(39, 83, 99, 132))
         text("CAMPIONE DEL", Box(174, 143, 296, 25), 25, align = Align.CENTER, face = Face.HEADING)
         text("CAMPIONATO", Box(174, 165, 296, 25), 25, align = Align.CENTER, face = Face.HEADING)
-        val (first, second) = championshipCaptions[champion.clubId]
-        listOf(first, second).forEachIndexed { index, caption ->
+        listOf(club.firstCaption, club.secondCaption).forEachIndexed { index, caption ->
             val label = Box(174, 219 + 44 * index, 296, 28)
             fill(label, RED)
             text(caption, label.inset(2), 25, align = Align.CENTER, face = Face.HEADING, shadow = BLACK)

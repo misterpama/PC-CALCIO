@@ -53,6 +53,10 @@ public final class VisualAssetsCheck extends Instrumentation {
                     new ManagerTouchCheck(this, captureScreens).finale(false);
                     yield "; cancel and confirm lineup preflight, and outright playoff winner";
                 }
+                case "away-playoff" -> {
+                    new ManagerTouchCheck(this, captureScreens).awayPlayoff();
+                    yield "; away-only playoff kickoff and exact neutral report figures";
+                }
                 case "notices" -> {
                     new ManagerTouchCheck(this, captureScreens).notices();
                     yield "; television and lineup notices after a live match";

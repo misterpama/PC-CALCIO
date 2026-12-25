@@ -5,13 +5,16 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.text.TextPaint
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -25,6 +28,7 @@ import it.pccalcio.domain.CareerOpeningLoader
 import it.pccalcio.domain.CareerPlay
 import it.pccalcio.domain.CareerTurn
 import it.pccalcio.domain.ManagerFlow
+import it.pccalcio.domain.MatchGate
 import it.pccalcio.domain.MatchGateRules
 import it.pccalcio.domain.PriceControl
 import it.pccalcio.domain.Adjustment
@@ -35,8 +39,12 @@ import it.pccalcio.domain.TacticalPhase
 import it.pccalcio.domain.TacticalPosition
 import it.pccalcio.domain.TacticalZone
 import it.pccalcio.domain.TrainingArea
+import it.pccalcio.domain.VenuePrices
 import it.pccalcio.manager.MainActivity
+import org.json.JSONObject
 import java.nio.file.Files
+import java.text.NumberFormat
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -45,12 +53,13 @@ import kotlin.math.roundToInt
 class ManagerTouchCheck(private val test: Instrumentation, private val captureScreens: Boolean) {
     private val context = test.targetContext
     private val root = context.filesDir.toPath()
-    private val opening = context.assets.open("seasons/1994-95.json").bufferedReader().use {
-        CareerOpeningLoader.load(it.readText())
-    }
+    private val openingData = context.assets.open("seasons/1994-95.json").bufferedReader().use { it.readText() }
+    private val opening = CareerOpeningLoader.load(openingData)
     private val careers = CareerArchive(root.resolve("careers"), opening.career)
     private val flow = ManagerFlow(opening, root.resolve("careers"))
     private val tactics = TacticArchive(root.resolve("tactics"))
+    private val fonts by lazy { ManagerType(context.assets) }
+    private val visualAssets by lazy { ManagerVisualAssets(context.assets) }
     private lateinit var activity: MainActivity
     private lateinit var view: View
 
@@ -431,22 +440,39 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
                     "The unavailable outfield starter was shown after preflight confirmation"
                 }
             }
-            if (tied) capture("playoff-lineups")
+            if (tied) {
+                capture("playoff-lineups")
+                check(kickoff.fixture.homeId == 10 && kickoff.fixture.awayId == 7)
+                listOf("Giuseppe Marchioro" to 74, "Nedo Sonetti" to 390).forEach { (coach, x) ->
+                    assertRenderedText(coach, Box(x, 125, 176, 30), 17, Face.LABEL, PAPER, Align.CENTER,
+                        background = 0xFF211603.toInt(), stippleColor = 0xFF4B3009.toInt())
+                }
+                assertRenderedText("Campo Neutral", Box(190, 153, 260, 27), 17, Face.LABEL, WHITE, Align.CENTER)
+                assertRenderedText("Pel\u00e9", Box(344, 417, 203, 18), 17, Face.LABEL, WHITE, Align.RIGHT)
+            }
             continueFromLineups()
             capture(if (outcome.penalties != null) "playoff-penalties" else "playoff-winner")
             tap(320, if (tied) 290 else 274)
             check(pixel(3, 13) == Color.rgb(134, 170, 28)) { "Confirming the playoff notice did not show the report" }
-            check(hasPlayoffEconomics()) { "Neutral report omitted a capacity, quantity, percentage or receipt" }
             val venue = checkNotNull(kickoff.finance).venue
             check(venue.advertisingPrice == 1_500_000) { "The playoff fixture did not retain the edited home price" }
             val rank = kickoff.progress.standings().first { it.clubId == kickoff.fixture.homeId }.rank - 1
             val gate = MatchGateRules.calculate(kickoff.fixture, rank, venue)
-            android.util.Log.i("ManagerTouchCheck", "Expected neutral figures: capacity=${venue.capacity}, $gate")
+            assertPlayoffEconomics(venue.capacity, gate)
             if (!tied) return
+            assertRenderedText("Pel\u00e9", Box(331, 250, 86, 11), 11, Face.POSITION, background = PAPER)
+            listOf(240, 349).forEach { y ->
+                check(containsInk(153, y - 4, 9, 8, BLACK)) { "The report scroll arrow at $y is missing" }
+                tap(157, y)
+            }
+            assertRenderedText("Galante", Box(25, 250, 90, 11), 11, Face.POSITION, background = PAPER)
             capture("playoff-report")
             assertCrests(listOf(Crest(kickoff.fixture.homeId, 2, 141, 48, 65), Crest(kickoff.fixture.awayId, 588, 141, 48, 65)))
             tap(580, 455)
             capture("final-menu")
+            check(containsInk(145, 29, 23, 8, Color.RED) && containsInk(92, 52, 19, 8, Color.BLUE)) {
+                "Genoa's independently drawn ribbon did not display both club colors"
+            }
             val podium = outcome.acknowledge().continueToFinalMenu().champion.finalStandings().drop(1).take(2)
             assertCrests(podium.mapIndexed { index, row -> Crest(row.league.clubId, 18 + index * 322, 348, 44, 57) })
             tap(87, 446)
@@ -463,6 +489,56 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             }
         } finally {
             (8..9).forEach { Files.deleteIfExists(root.resolve("careers").resolve("career-$it.pcc")) }
+        }
+    }
+
+    fun awayPlayoff() {
+        val slot = 6
+        check(careers.load(slot) == CareerArchiveLoad.Empty) { "Run the away playoff check with free slot $slot" }
+        val setup = (0..17).filterNot { it == 5 }.fold(opening.setup()) { registration, club ->
+            registration.enterName("AWAY TEST $club").selectClub(club)
+        }
+        var playoff = setup.continueCareer(6u) as CareerTurn.Hub
+        val edited = mutableSetOf<Int>()
+        while (!playoff.isPlayoff) {
+            val manager = playoff.manager.clubId
+            if (playoff.fixture.homeId == manager && edited.add(manager)) {
+                playoff = opening.career.adjustVenuePrice(playoff, PriceControl.ADVERTISING, Adjustment.INCREASE)
+            }
+            playoff = checkNotNull(nextHub(step(playoff))) { "The pinned season did not reach a managed playoff" }
+        }
+        val fixture = playoff.fixture
+        check(fixture.homeId == 5 && fixture.awayId == 0 && playoff.manager.clubId == 0 && !playoff.canPassToOpponent)
+        val notice = step(playoff) as ManagerFlow.PlayoffNotice
+        val teams = JSONObject(openingData).getJSONArray("teams")
+        val home = (0 until teams.length()).asSequence().map(teams::getJSONObject)
+            .first { it.getInt("id") == fixture.homeId }
+        val homeVenue = VenuePrices(home.getInt("stadiumCapacity"), home.getInt("ticketPrice"), home.getInt("seasonTicketPrice"))
+        val visitingVenue = checkNotNull(playoff.finance).venue
+        check(visitingVenue.advertisingPrice > homeVenue.advertisingPrice)
+        val rank = playoff.progress.standings().first { it.clubId == fixture.homeId }.rank - 1
+        val homeGate = MatchGateRules.calculate(fixture, rank, homeVenue)
+        check(homeGate != MatchGateRules.calculate(fixture, rank, visitingVenue)) {
+            "The away-only fixture cannot distinguish the host and visitor figures"
+        }
+        try {
+            careers.save(slot, playoff)
+            launchArchive(slot)
+            dismissArrival()
+            capture("away-playoff-hub")
+            startKickoff()
+            check(pixel(3, 13) == Color.BLACK) { "A single kickoff tap did not reach lineups for the away manager" }
+            capture("away-playoff-lineups")
+            continueFromLineups()
+            tap(320, if (notice.penalties == null) 274 else 290)
+            capture("away-playoff-report")
+            assertPlayoffEconomics(homeVenue.capacity, homeGate)
+            assertCrests(listOf(Crest(fixture.homeId, 2, 141, 48, 65), Crest(fixture.awayId, 588, 141, 48, 65)))
+            android.util.Log.i("ManagerTouchCheck", "Away-only playoff $fixture: capacity=${homeVenue.capacity}, $homeGate")
+            tap(580, 455)
+            capture("away-playoff-final-menu")
+        } finally {
+            Files.deleteIfExists(root.resolve("careers").resolve("career-$slot.pcc"))
         }
     }
 
@@ -683,10 +759,59 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         }
     }
 
-    private fun hasPlayoffEconomics() = listOf(
-        intArrayOf(108, 79, 186, 13), intArrayOf(108, 101, 146, 13), intArrayOf(265, 101, 30, 13),
-        intArrayOf(484, 57, 130, 13), intArrayOf(484, 79, 130, 13), intArrayOf(484, 101, 130, 13),
-    ).all { (x, y, w, h) -> containsInk(x, y, w, h, Color.BLACK) }
+    private fun assertPlayoffEconomics(capacity: Int, gate: MatchGate) {
+        val numbers = NumberFormat.getIntegerInstance(Locale.ITALY)
+        assertRenderedText("Campo neutro", Box(103, 55, 193, 17), 12, Face.POSITION)
+        assertRenderedText("${numbers.format(capacity)} spettatori", Box(103, 77, 193, 17), 12)
+        assertRenderedText("${numbers.format(gate.spectators)} spettatori", Box(103, 99, 193, 17), 12,
+            crop = Box(103, 99, 157, 17))
+        assertRenderedText("${gate.ticketPercentage}.0%", Box(261, 100, 37, 15), 10, align = Align.CENTER, background = PAPER)
+        assertRenderedText("L. ${numbers.format(gate.ticketRevenue)}", Box(481, 55, 135, 17), 12)
+        assertRenderedText("${gate.advertisingPercentage}.0%", Box(481, 77, 135, 17), 12)
+        assertRenderedText("L. ${numbers.format(gate.advertisingRevenue)}", Box(481, 99, 135, 17), 12)
+    }
+
+    private fun assertRenderedText(
+        expected: String, box: Box, size: Int, face: Face = Face.FIGURE, color: Int = BLACK,
+        align: Align = Align.LEFT, crop: Box = box,
+        background: Int = if (color == BLACK) WHITE else BLACK, stippleColor: Int? = null,
+    ) {
+        val inset = crop.inset(2)
+        fun roundedPoint(x: Int, y: Int) = screen(x, y).let { it.first.roundToInt() to it.second.roundToInt() }
+        val (left, top) = roundedPoint(inset.x, inset.y)
+        val (right, bottom) = roundedPoint(inset.right, inset.bottom)
+        val (originX, originY) = screen(0, 0)
+        val scale = (screen(640, 0).first - originX) / 640
+        val location = IntArray(2).also(view::getLocationOnScreen)
+        val w = right - left
+        val h = bottom - top
+        val dark = color == BLACK
+        fun inkMask(image: Bitmap): BooleanArray {
+            val pixels = IntArray(w * h)
+            image.getPixels(pixels, 0, w, 0, 0, w, h)
+            return BooleanArray(pixels.size) { (Color.red(pixels[it]) < 128) == dark }
+        }
+        val actual = render(left - location[0], top - location[1], w, h, ::inkMask)
+        val reference = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val tile = stippleColor?.let { Bitmap.createBitmap(intArrayOf(it, 0, 0, it), 2, 2, Bitmap.Config.ARGB_8888) }
+        try {
+            val canvas = Canvas(reference)
+            canvas.drawColor(background)
+            canvas.translate(originX - left, originY - top)
+            canvas.scale(scale, scale)
+            val ui = RetroCanvas(canvas, visualAssets, fonts, Paint(),
+                TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG), Paint(),
+                { BitmapShader(checkNotNull(tile), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) }, mutableListOf(), null)
+            stippleColor?.let { ui.shade(box, it) }
+            ui.text(expected, box, size, color, align, face = face)
+            val target = inkMask(reference)
+            val mismatch = actual.indices.count { actual[it] != target[it] }
+            check(target.any { it } && mismatch == 0) { "Expected '$expected' at $box, $mismatch differing ink pixels" }
+        } finally {
+            tile?.recycle()
+            reference.recycle()
+        }
+    }
 
     private fun publishedScores() = containsInk(251, 186, 26, 18, Color.rgb(207, 207, 207)) ||
         containsInk(251, 186, 26, 18, Color.WHITE)

@@ -155,6 +155,14 @@ shows the coaches rather than the manager profile names, and labels the venue
 `Campo Neutral`; the report later reads `Campo neutro`. Both lineup comparisons
 use the recorded display order of the XIs.
 
+The live Android lineups use the 18 coach labels from `CAL94951.DBC`.
+Player-name display corrects the seven misdecoded glyphs found in the
+opening export without changing player identities or archive data.
+The finale constructor at `0x207f2` reads the club's caption and its
+upper and lower ribbon offsets from the same team record. The Android
+vectors use those club colors; the two original `CAL94951.DGF` graphics
+are not packaged.
+
 The separate `playoff-penalties-controlled.png` capture shows the original
 5–4 penalties dialog over a 0–0 Lazio–Brescia report. In an isolated DOSBox-X
 run, the original game was started normally and loaded controlled slot 5.
