@@ -6,6 +6,7 @@
         android:theme="@style/Theme.PCCalcio">
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"
             android:screenOrientation="sensorLandscape">
             <intent-filter>

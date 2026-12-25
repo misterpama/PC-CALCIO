@@ -7,16 +7,19 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 
-import it.pccalcio.manager.ui.ManagerSurfaceView;
+import it.pccalcio.manager.ui.ManagerGameView;
 
 public final class MainActivity extends Activity {
+    private ManagerGameView game;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             getWindow().setDecorFitsSystemWindows(false);
         }
-        setContentView(new ManagerSurfaceView(this));
+        game = new ManagerGameView(this);
+        setContentView(game);
     }
 
     @Override
@@ -48,5 +51,11 @@ public final class MainActivity extends Activity {
                             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             );
         }
+
+    }
+
+    @Override
+    public void onBackPressed() {
+        game.goBack();
     }
 }

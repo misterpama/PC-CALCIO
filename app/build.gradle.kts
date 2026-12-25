@@ -1,5 +1,14 @@
 plugins {
     id("com.android.application")
+    kotlin("android")
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+dependencies {
+    implementation(project(":engine"))
 }
 
 android {

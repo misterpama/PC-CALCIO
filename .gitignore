@@ -1,5 +1,6 @@
 .analysis/
 .gradle/
+.kotlin/
 .idea/
 local.properties
 **/build/

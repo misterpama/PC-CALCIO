@@ -1,0 +1,354 @@
+package it.pccalcio.manager.ui
+
+import it.pccalcio.domain.CareerTactics
+import it.pccalcio.domain.CareerTurn
+import it.pccalcio.domain.AbsenceCause
+import it.pccalcio.domain.PlayerRole
+import it.pccalcio.domain.SeasonPlayer
+import it.pccalcio.domain.TacticArchiveEntry
+import it.pccalcio.domain.TacticArchiveWrite
+import it.pccalcio.domain.TacticEditor
+import it.pccalcio.domain.TacticPreset
+import it.pccalcio.domain.TacticalCorner
+import it.pccalcio.domain.TacticalPhase
+import it.pccalcio.domain.TacticalZone
+import it.pccalcio.domain.TrainingArea
+import java.io.IOException
+import kotlin.math.floor
+
+internal class TacticsPage(
+    private val hub: CareerTurn.Hub,
+    private val session: CareerTactics,
+) : ManagerPage {
+    private val editor get() = session.editor
+
+    override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
+        val art = game.tacticsArt
+        val selected = editor.selectedStarter
+        banner(game, hub)
+        managerCard(game, hub, art.box("managerCard"))
+        val players = hub.squads.roster(hub.manager.clubId).associateBy(SeasonPlayer::position)
+        val roster = art.box("roster")
+        bevel(roster, WHITE)
+        rosterHeading(roster.x + 2, roster.y + 2, roster.w - 4, 19)
+        (1..11).forEach { slot ->
+            val row = Box(roster.x + 2, roster.y + 21 + (slot - 1) * 16, roster.w - 4, 16)
+            rosterRow(game, row, slot, players[slot], selected == slot)
+            if (players[slot] != null) target(row) { edit(game) { selectStarter(slot) } }
+        }
+        drawTraining(game)
+        frame(art.box("tacticsPanel"), SHADOW)
+        shade(Box(312, 141, 321, 205), WORKSPACE)
+        fill(art.box("tacticsHeading"), BLACK)
+        text("TATTICHE", art.box("tacticsHeading"), 20, align = Align.CENTER, face = Face.HEADING)
+        TacticPreset.entries.forEach { preset ->
+            val key = "preset${preset.label.replace("-", "")}"
+            button(art.box(key), preset.label, hit = art.hit(key)) { edit(game) { choosePreset(preset) } }
+        }
+        val title = art.box("tacticTitle")
+        frame(title, BLUE)
+        text(editor.current.name, title, 13, YELLOW, Align.CENTER, bold = true)
+        drawPitch(game)
+        TacticalPhase.entries.forEach { phase ->
+            val defence = phase == TacticalPhase.DEFENCE
+            val key = if (defence) "defensePosition" else "attackPosition"
+            val phaseBox = art.box(key)
+            frame(phaseBox, if (selected != null && phase == editor.phase) SKY else SHADOW, WORKSPACE)
+            shade(phaseBox.inset(1), BLUE)
+            image("tattiche.mode.${if (defence) "defense" else "attack"}.icon", Box(phaseBox.x + 5, phaseBox.y + 4, 19, 19))
+            text("Posizione di", Box(phaseBox.x + 24, phaseBox.y + 1, phaseBox.w - 27, 13), 10, YELLOW, Align.CENTER,
+                face = Face.POSITION)
+            text(if (defence) "DIFESA" else "ATTACCO", Box(phaseBox.x + 24, phaseBox.y + 13, phaseBox.w - 27, 12),
+                10, align = Align.CENTER, face = Face.POSITION)
+            target(art.hit(key)) {
+                edit(game) { selectPhase(phase).let { if (it.selectedStarter == null) it.selectStarter(1) else it } }
+            }
+        }
+        tacticControl(art, "cancel", "tattiche.control.902", "Annulla") {
+            if (selected != null) edit(game) { cancelPositioningChanges() }
+            else game.show(OverlayPage(this@TacticsPage) { canvas, _ ->
+                canvas.confirmation("Tattiche", "Annullare le modifiche alla tattica?",
+                    no = { game.show(this@TacticsPage) }, yes = { edit(game) { confirmCancelChanges() } })
+            })
+        }
+        tacticControl(art, "finish", "tattiche.control.902", "Termina", selected != null) {
+            edit(game) { finishSelection() }
+        }
+        tacticControl(art, "saveTactic", "tattiche.save", "Memorizza", icon = true) { save(game) }
+        tacticControl(art, "loadTactic", "tattiche.load", "Carica", icon = true) {
+            game.show(TacticLoadPage(this@TacticsPage, game.tacticsArchive.entries()))
+        }
+        tacticControl(art, "return", "tattiche.control.900", "Ritorna", icon = true) { back(game) }
+    }
+
+    private fun RetroCanvas.tacticControl(
+        art: LogicalArt, key: String, id: String, label: String, enabled: Boolean = true, icon: Boolean = false,
+        click: () -> Unit,
+    ) {
+        val b = art.box(key)
+        val inset = if (icon) 23 else 3
+        spriteControl(b, art.hit(key), "$id.primary", "$id.alternate", label,
+            Box(b.x + inset, b.y + 1, b.w - inset - 4, b.h - 4), enabled, click)
+    }
+
+    private fun RetroCanvas.drawTraining(game: ManagerGameView) {
+        val art = game.tacticsArt
+        val focus = editor.training
+        bevel(art.box("training"), WHITE)
+        image("tattiche.training.icon", Box(9, 355, 35, 34))
+        frame(Box(45, 355, 251, 17), BLUE)
+        text("Allenamento specifico", Box(45, 355, 251, 17), 13, align = Align.CENTER, bold = true)
+        frame(Box(45, 373, 252, 17), BLUE)
+        fill(Box(47, 375, (focus.defence + focus.midfield + focus.attack) * 233 / 75, 13), RED)
+        frame(Box(8, 391, 290, 60), PAPER)
+        shade(Box(107, 394, 101, 56), WORKSPACE)
+        val columns = listOf(
+            TrainingColumn(TrainingArea.DEFENCE, "Defense", "DIFENSORE", focus.defence, 10, 97, 37),
+            TrainingColumn(TrainingArea.MIDFIELD, "Midfield", "MEDIANO", focus.midfield, 107, 101, 132),
+            TrainingColumn(TrainingArea.ATTACK, "Attack", "ATTACCANTE", focus.attack, 208, 89, 222),
+        )
+        columns.forEach { column ->
+            val label = Box(column.x, 451, column.width, 16)
+            fill(label, if (column.area == TrainingArea.MIDFIELD) BLUE else SKY)
+            text(column.label, label, 12, align = Align.CENTER, bold = true)
+            val meter = Box(column.meterX, 397, 17, 52)
+            frame(meter, BLUE)
+            val height = 23 + column.value - 25
+            val y = meter.bottom - 1 - height
+            fill(Box(meter.x + 2, y, meter.w - 4, height), YELLOW)
+            oval(Box(meter.x - 1, y - 9, 19, 19), BLACK)
+            oval(Box(meter.x, y - 8, 17, 17), WHITE)
+            text(column.value.toString(), Box(meter.x, y - 8, 17, 17), 11, BLACK, Align.CENTER, face = Face.FIGURE)
+            listOf(1 to "Increase", -1 to "Decrease").forEach { (direction, suffix) ->
+                val id = "training${column.key}$suffix"
+                val sprite = "control.arrow.${if (direction > 0) "up" else "down"}"
+                spriteControl(art.box(id), art.hit(id), "$sprite.normal", "$sprite.alternate", "", art.box(id),
+                    focus.adjust(column.area, direction) != focus) { edit(game) { adjustTraining(column.area, direction) } }
+            }
+        }
+    }
+
+    private fun RetroCanvas.drawPitch(game: ManagerGameView) {
+        val pitch = game.tacticsArt.box("pitch")
+        val matrix = editor.current.matrix
+        val starter = editor.selectedStarter
+        val zone = starter?.let(matrix::zone)
+        drawTacticalPitch(game, pitch, zone?.let { zoneBounds(it) })
+        savedClip(pitch) {
+            if (starter != null) drag(pitch) { x, y ->
+                if (pitch.contains(x, y)) {
+                    val (column, row) = pitchCell(x, y)
+                    edit(game) { moveSelectedTo(column, row) }
+                }
+            }
+            val phases = TacticalPhase.entries.sortedBy { it == editor.phase }
+            val slots = if (starter == null) (1..11).toList() else listOf(starter)
+            slots.forEach { slot ->
+                phases.forEach { phase ->
+                    val position = matrix.position(slot, phase)
+                    val attack = phase == TacticalPhase.ATTACK
+                    val marker = markerBox(position.x.coerceIn(0, 14), position.y.coerceIn(0, 8), attack)
+                    marker(slot, marker, attack)
+                    if (starter == null || phase == editor.phase) drag(marker) { x, y ->
+                        if (pitch.contains(x, y)) {
+                            val (column, row) = pitchCell(x, y)
+                            edit(game) {
+                                val picked = selectStarter(slot).selectPhase(phase)
+                                if (column == position.x && row == position.y) picked else picked.moveSelectedTo(column, row)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (zone != null) drawZone(game, zone)
+    }
+
+    private fun RetroCanvas.drawZone(game: ManagerGameView, zone: TacticalZone) {
+        val left = gridTile(zone.x, zone.y)
+        val right = gridTile(zone.x + zone.width - 1, zone.y + zone.height - 1)
+        val handles = listOf(
+            Box(left.x - 10, left.y - 10, 10, 10), Box(right.right, left.y - 10, 10, 10),
+            Box(left.x - 10, right.bottom, 10, 10), Box(right.right, right.bottom, 10, 10),
+        )
+        handles.zip(TacticalCorner.entries).forEach { (box, corner) ->
+            frame(box, BLUE, WHITE)
+            for (i in 2..7) {
+                val y = if (corner == TacticalCorner.TOP_LEFT || corner == TacticalCorner.BOTTOM_RIGHT) 9 - i else i
+                fill(Box(box.x + i, box.y + y, 1, 1), WHITE)
+            }
+            drag(box) { x, y ->
+                val (column, row) = pitchCell(x, y)
+                edit(game) { resizeSelectedZone(corner, column, row) }
+            }
+        }
+    }
+
+    private fun save(game: ManagerGameView, overwrite: Boolean = false) {
+        val name = editor.current.name
+        try {
+            when (game.tacticsArchive.save(session.draftForArchive(), overwrite)) {
+                is TacticArchiveWrite.Saved -> message(game, "La tattica $name e stata memorizzata.")
+                is TacticArchiveWrite.ConfirmOverwrite -> game.show(OverlayPage(this) { ui, _ ->
+                    ui.modal(Box(208, 148, 224, 184), "MEMORIZZAZIONE TATTICA")
+                    ui.text("ATTENZIONE!", Box(229, 185, 183, 17), 14, RED, Align.CENTER, bold = true)
+                    ui.text("La tattica $name esiste gia.", Box(218, 211, 204, 24), 12, BLACK, Align.CENTER)
+                    ui.text("Sovrascrivere la tattica?", Box(218, 248, 204, 24), 12, BLACK, Align.CENTER)
+                    ui.button(Box(227, 302, 60, 22), "No") { game.show(this) }
+                    ui.button(Box(355, 302, 60, 22), "Si") { save(game, overwrite = true) }
+                })
+                TacticArchiveWrite.Full -> message(game, "Archivio tattiche pieno.")
+            }
+        } catch (_: IOException) {
+            message(game, "Impossibile memorizzare la tattica.")
+        }
+    }
+
+    private fun message(game: ManagerGameView, message: String) = game.show(OverlayPage(this) { ui, _ ->
+        ui.modal(Box(176, 191, 289, 101), "PC Calcio v1.0")
+        ui.text(message, Box(190, 222, 260, 24), 12, BLACK, Align.CENTER)
+        ui.button(Box(299, 260, 44, 22), "Ok") { game.show(this) }
+    })
+
+    private fun edit(game: ManagerGameView, change: TacticEditor.() -> TacticEditor) =
+        game.show(TacticsPage(hub, session.edit(change)))
+
+    override fun back(game: ManagerGameView) = game.hub(game.opening.career.leaveTactics(session))
+
+    private data class TrainingColumn(
+        val area: TrainingArea, val key: String, val label: String, val value: Int, val x: Int, val width: Int, val meterX: Int,
+    )
+
+    private class TacticLoadPage(
+        private val parent: TacticsPage,
+        private val entries: List<TacticArchiveEntry>,
+        private val first: Int = 0,
+        private val selected: Int? = null,
+    ) : ManagerPage {
+        override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
+            parent.draw(ui, game)
+            modal(Box(137, 86, 369, 308), "CARICAMENTO TATTICA")
+            frame(Box(148, 121, 344, 216), SHADOW)
+            text("NOME", Box(171, 125, 153, 17), 13, align = Align.CENTER, bold = true)
+            text("GIOCATORE", Box(355, 125, 97, 17), 13, align = Align.CENTER, bold = true)
+            repeat(10) { row ->
+                val index = first + row
+                val entry = entries[index]
+                val entryBox = Box(151, 149 + row * 18, 312, 18)
+                frame(entryBox, if (index == selected) PALE else WHITE)
+                fill(Box(344, entryBox.y, 1, 18), BLACK)
+                if (entry is TacticArchiveEntry.Saved) {
+                    text(entry.tactic.tactic.name, Box(151, entryBox.y, 192, 18), 12, BLACK, Align.CENTER, bold = true)
+                    text(entry.tactic.managerName, Box(345, entryBox.y, 118, 18), 12, BLACK, Align.CENTER)
+                    target(entryBox) { game.show(TacticLoadPage(parent, entries, first, index)) }
+                }
+            }
+            val last = (entries.size - 10).coerceAtLeast(0)
+            button(Box(467, 149, 19, 18), "^", first > 0) {
+                game.show(TacticLoadPage(parent, entries, (first - 10).coerceAtLeast(0), selected))
+            }
+            button(Box(467, 311, 19, 18), "v", first < last) {
+                game.show(TacticLoadPage(parent, entries, (first + 10).coerceAtMost(last), selected))
+            }
+            val entry = selected?.let(entries::get) as? TacticArchiveEntry.Saved
+            frame(Box(148, 340, 235, 44), SKY)
+            entry?.let { text(it.tactic.tactic.name, Box(150, 342, 231, 40), 15, BLACK, Align.CENTER, bold = true) }
+            button(Box(404, 340, 80, 22), "Carica", entry != null) { parent.edit(game) { load(checkNotNull(entry).tactic) } }
+            button(Box(404, 364, 80, 22), "Annulla") { back(game) }
+        }
+
+        override fun back(game: ManagerGameView) = game.show(parent)
+    }
+}
+
+internal fun gridTile(x: Int, y: Int) = Box(322 + 20 * x, 151 + 20 * y, 20, 20)
+
+internal fun pitchCell(x: Float, y: Float) =
+    floor((x - 322) / 20).toInt().coerceIn(0, 14) to floor((y - 151) / 20).toInt().coerceIn(0, 8)
+
+internal fun zoneBounds(zone: TacticalZone) = Box(322 + 20 * zone.x, 151 + 20 * zone.y, 20 * zone.width, 20 * zone.height)
+
+internal fun markerBox(x: Int, y: Int, attack: Boolean) =
+    if (attack) Box(324 + x * 20, 150 + y * 20, 16, 19) else Box(322 + x * 20, 151 + y * 20, 20, 20)
+
+internal fun RetroCanvas.marker(slot: Int, box: Box, attack: Boolean, reverse: Boolean = false) {
+    if (attack) {
+        val x = box.x
+        val y = box.y
+        val arrow = arrayOf(0 to 4, 7 to 4, 7 to 1, 15 to 9, 7 to 17, 7 to 14, 0 to 14)
+        val points = arrow.map { (dx, dy) -> (x + if (reverse) 15 - dx else dx) to (y + dy) }
+        polygon(0xFFA56D15.toInt(), *points.map { (px, py) -> px to py + 1 }.toTypedArray())
+        polygon(if (reverse) SKY else YELLOW, *points.toTypedArray())
+    } else {
+        oval(Box(box.x + 1, box.y + 2, 17, 17), if (reverse) BLUE else 0xFFA6640A.toInt())
+        oval(Box(box.x + 1, box.y + 1, 17, 17), if (reverse) SKY else 0xFFFFA620.toInt())
+    }
+    val dx = if (attack) if (reverse) 2 else -2 else -1
+    text("$slot", Box(box.x + dx, box.y, box.w, box.h), 13, BLACK, Align.CENTER, face = Face.SCORE)
+}
+
+internal fun RetroCanvas.drawTacticalPitch(game: ManagerGameView, box: Box, zone: Box?) {
+    image("tattiche.pitch", box)
+    if (zone != null) savedClip(zone) { bitmap(game.highlightedPitch, box) }
+}
+
+internal fun RetroCanvas.rosterHeading(x: Int, y: Int, width: Int, height: Int) {
+    val cells = rosterCells(Box(x, y, width, height))
+    listOf("N.", "GIOCATORE", "VE", "RE", "AG", "QU", "EN", "ME", "POS.").zip(cells).forEach { (label, box) ->
+        frame(box, if (label == "GIOCATORE" || label == "POS.") 0xFF188614.toInt() else 0xFF186914.toInt())
+        text(label, box.inset(1), 12, align = Align.CENTER, shadow = BLACK, face = Face.LABEL)
+    }
+}
+
+private fun rosterCells(box: Box): List<Box> {
+    val statWidth = (box.w / 14).coerceAtMost(20)
+    val widths = listOf(22, box.w - 51 - 6 * statWidth) + List(6) { statWidth } + 29
+    var left = box.x
+    return widths.map { width -> Box(left, box.y, width, box.h).also { left += width } }
+}
+
+internal fun RetroCanvas.rosterRow(game: ManagerGameView, box: Box, slot: Int, player: SeasonPlayer?, selected: Boolean) {
+    val cells = rosterCells(box)
+    fill(box, BLACK)
+    fill(cells[0].inset(1), BLUE)
+    if (slot <= 11) shade(cells[0].inset(1), 0xFF186914.toInt())
+    text("$slot", cells[0].inset(1), 12, if (slot <= 11) WHITE else SKY, Align.CENTER, face = Face.TILE)
+    val role = player?.coaching?.role
+    val background = if (selected) WHITE else when (role) {
+        PlayerRole.GOALKEEPER -> WHITE
+        PlayerRole.DEFENDER, PlayerRole.MIDFIELDER -> PALE
+        PlayerRole.FORWARD -> SKY
+        null -> BLUE
+    }
+    fill(cells[1].inset(1), background)
+    fill(cells.last().inset(1), background)
+    val skills = player?.skills
+    listOf(skills?.speed, skills?.endurance, skills?.agility, skills?.quality, player?.energy, player?.rating)
+        .zip(cells.subList(2, 8)).forEach { (value, cell) ->
+            fill(cell.inset(1), if (selected) SKY else BLUE)
+            if (player == null) shade(cell.inset(1), BLACK)
+            text(value?.toString().orEmpty(), cell.inset(1), 11, WHITE, Align.CENTER, shadow = BLACK, face = Face.TILE)
+        }
+    if (player == null) return
+    val names = cells[1]
+    if (player.foreign) oval(Box(names.x + 4, names.y + (names.h - 5) / 2, 5, 5), RED)
+    text(game.playerName(player), Box(names.x + 10, names.y, names.w - 12, names.h), 14, BLACK,
+        face = Face.LABEL, ellipsize = true)
+    val status = cells.last()
+    when (player.absence?.cause) {
+        AbsenceCause.RED_CARD -> frame(Box(status.x + 10, status.y + 3, 8, 10), RED)
+        AbsenceCause.DOUBLE_YELLOW -> listOf(5, 16).forEach { frame(Box(status.x + it, status.y + 3, 8, 10), YELLOW) }
+        AbsenceCause.INJURY -> text("+", status, 14, RED, Align.CENTER, bold = true)
+        AbsenceCause.ACCUMULATED_YELLOWS -> frame(Box(status.x + 10, status.y + 3, 8, 10), YELLOW)
+        null -> {
+            val label = when (role) {
+                PlayerRole.GOALKEEPER -> "POR"
+                PlayerRole.DEFENDER -> "DIF"
+                PlayerRole.MIDFIELDER -> "MED"
+                PlayerRole.FORWARD -> "ATT"
+                null -> ""
+            }
+            text(label, status, 12, BLACK, Align.CENTER, bold = true)
+        }
+    }
+}

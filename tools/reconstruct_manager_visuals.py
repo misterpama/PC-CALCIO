@@ -648,6 +648,39 @@ def check_placements(resource):
                 f"Out-of-bounds placement: {identifier}")
 
 
+def check_runtime_art(assets):
+    fonts = {
+        "barlowcondensed": ("BarlowCondensed-Black.ttf", "BarlowCondensed-BlackItalic.ttf"),
+        "chakrapetch": ("ChakraPetch-Bold.ttf", "ChakraPetch-Regular.ttf"),
+        "exo2": ("Exo2[wght].ttf",),
+        "goldman": ("Goldman-Regular.ttf",),
+        "orbitron": ("Orbitron[wght].ttf",),
+        "rajdhani": ("Rajdhani-Bold.ttf", "Rajdhani-Medium.ttf"),
+        "rubik": ("Rubik[wght].ttf",),
+    }
+    paths = set()
+    for family, names in fonts.items():
+        directory = f"visual/fonts/{family}"
+        license_path = f"{directory}/OFL.txt"
+        require("SIL OPEN FONT LICENSE" in (assets / license_path).read_text(encoding="utf-8"),
+                f"Missing OFL text: {family}")
+        paths.add(license_path)
+        for name in names:
+            path = f"{directory}/{name}"
+            require((assets / path).read_bytes().startswith(b"\x00\x01\x00\x00"), f"Not a TTF: {path}")
+            paths.add(path)
+    hub = read_json(assets / "visual/layout/hub.json")
+    for tile, (_, _, width, _) in hub["rectangles"].items():
+        role = tile.rsplit(".", 1)[-1]
+        path = f"visual/illustrations/hub/{role}.png"
+        expected = (2 * (width - 4), 92) if role in {"classifica", "risultati"} else (2 * (width - 6), 78)
+        with Image.open(assets / path) as image:
+            require(image.format == "PNG" and image.size == expected, f"Wrong Hub illustration bounds: {path}")
+            image.verify()
+        paths.add(path)
+    return paths
+
+
 def check(assets, apk=None):
     manifest = read_json(assets / MANIFEST)
     require(manifest["logicalViewport"] == VIEWPORT and manifest["originalPayloadsExported"] is False,
@@ -698,6 +731,7 @@ def check(assets, apk=None):
             case _:
                 raise ValueError(f"Invalid replacement type: {r['type']}")
     paths.update({"seasons/1994-95.json", "tactics/presets.json"})
+    paths.update(check_runtime_art(assets))
     actual = {f.relative_to(assets).as_posix() for f in assets.rglob("*") if f.is_file()}
     require(actual == paths, f"Unexpected/missing assets: {actual ^ paths}")
     if apk:

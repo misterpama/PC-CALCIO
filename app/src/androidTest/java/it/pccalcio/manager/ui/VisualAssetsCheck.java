@@ -15,9 +15,12 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 public final class VisualAssetsCheck extends Instrumentation {
+    private String gameplay;
+
     @Override
     public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
+        gameplay = arguments.getString("gameplay", "");
         start();
     }
 
@@ -31,11 +34,26 @@ public final class VisualAssetsCheck extends Instrumentation {
             for (int i = 0; i < samples.length(); i++) {
                 checkText(assets, samples.getJSONObject(i));
             }
+            String check = switch (gameplay) {
+                case "true" -> {
+                    new ManagerTouchCheck(this).run();
+                    yield "; live touch, tactics, purchase, sale listing, credit, and match report";
+                }
+                case "reload" -> {
+                    new ManagerTouchCheck(this).reload();
+                    yield "; cold launch, archive metadata, two-manager handoff, and home ticket prices";
+                }
+                case "finale" -> {
+                    new ManagerTouchCheck(this).finale();
+                    yield "; managed playoff, final standings, and next-season rollover";
+                }
+                default -> "";
+            };
             result.putString("stream", "\nOK: pitch, 22 markers, 18 badges, 9 hub tiles, and "
-                    + samples.length() + " font-fit samples\n");
+                    + samples.length() + " font-fit samples" + check + "\n");
             finish(Activity.RESULT_OK, result);
         } catch (Exception | AssertionError e) {
-            result.putString("stream", "\nVisual assets check failed: " + e + "\n");
+            result.putString("stream", "\nManager check failed: " + android.util.Log.getStackTraceString(e) + "\n");
             finish(Activity.RESULT_CANCELED, result);
         }
     }
