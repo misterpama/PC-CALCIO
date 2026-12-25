@@ -234,8 +234,10 @@ excludes them from the match. An injured or suspended starting goalkeeper
 instead gives a blocking **Ok** notice. In the Lazio career the original
 blocked kickoff on matchdays 10 and 28, then allowed it after swapping that
 keeper with an available reserve in **Formazione**. Android applies the
-same block and permits that particular swap without clearing the absence
-or allowing other unavailable players to be swapped.
+same block. It allows an unavailable starter to move to the bench in
+exchange for a fit player, without clearing the absence or allowing an
+unavailable player back into the XI. Goalkeeper and foreign-player limits
+still apply to the resulting lineup.
 
 The scorer selection still uses DOS positions 5–11 when at least one of
 those starters is available. When the entire band is unavailable, the

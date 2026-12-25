@@ -533,6 +533,29 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(391, 450)
             tap(340, 377)
             assertNewsArticles(resumed, NewsCategory.INJURIES)
+            tap(446, 381)
+            tap(338, 158)
+            val roster = resumed.squads.roster(1)
+            val suspended = roster.single { it.position in 2..11 && it.absence?.cause == AbsenceCause.RED_CARD }
+            val replacement = roster.first { it.position in 12..16 && it.absence == null && !it.goalkeeper && !it.foreign }
+            val starterY = 94 + (suspended.position - 1) * 16
+            val reserveY = 288 + (replacement.position - 12) * 16
+            tap(75, starterY)
+            tap(75, reserveY)
+            capture("formation-suspended-starter-replaced")
+            tap(75, reserveY)
+            tap(75, starterY)
+            assertRenderedText("Il giocatore selezionato non e disponibile.",
+                Box(190, 220, 260, 24), 12, Face.COPY, RED, Align.CENTER, background = PAPER, inkChannel = Color::green)
+            capture("formation-suspended-player-blocked")
+            tap(320, 274)
+            tap(579, 452)
+            saveCareer(slot)
+            val changed = (careers.load(slot) as CareerArchiveLoad.Loaded).hub.squads.roster(1)
+            check(changed.single { it.position == suspended.position }.id == replacement.id &&
+                changed.single { it.position == replacement.position } == suspended.copy(position = replacement.position)) {
+                "Formazione did not retain the replacement and the suspended player's absence"
+            }
         } finally {
             deleteCareerSlot(slot)
         }

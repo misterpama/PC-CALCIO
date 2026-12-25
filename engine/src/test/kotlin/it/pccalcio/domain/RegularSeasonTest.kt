@@ -141,7 +141,13 @@ class RegularSeasonTest {
         assertEquals(expected.roster(1), swap.squads.roster(1))
         assertEquals(FormationReadiness.Ready, swap.squads.formation(1))
         assertEquals(FormationReadiness.Defections(listOf(4)), afterMatch.formation(1))
-        assertEquals(FormationSwap.Rejected(FormationIssue.UNAVAILABLE_SELECTION), afterMatch.swapPositions(1, 4, 17))
+        val suspended = afterMatch.roster(1).single { it.id == 4 }
+        val replaced = (afterMatch.swapPositions(1, 4, 17) as FormationSwap.Accepted).squads
+        val reserveFirst = (afterMatch.swapPositions(1, 17, 4) as FormationSwap.Accepted).squads
+        assertEquals(FormationReadiness.Ready, replaced.formation(1))
+        assertEquals(replaced.roster(1), reserveFirst.roster(1))
+        assertEquals(suspended.copy(position = 14), replaced.roster(1).single { it.id == 4 })
+        assertEquals(FormationSwap.Rejected(FormationIssue.UNAVAILABLE_SELECTION), replaced.swapPositions(1, 4, 17))
 
         val (_, rank, capacity, ticketPrice, advertisingPrice) = rows.single { it[0] == "gate-input" }
         val (spectators, ticketPercentage, tickets, advertisingPercentage, advertising) =
