@@ -208,8 +208,8 @@ internal class TacticsPage(
                         face = Face.POSITION, emphasis = 2..3)
                     ui.text("\u00b7 NO Per cancellare la operazione", Box(238, 270, 181, 16), 11, BLACK,
                         face = Face.POSITION, emphasis = 2..3)
-                    ui.button(Box(227, 302, 60, 22), "No", accentInitial = true) { game.show(this) }
-                    ui.button(Box(355, 302, 60, 22), "S\u00ec", accentInitial = true) { save(game, overwrite = true) }
+                    ui.dialogAction(Box(227, 302, 60, 22), "No") { game.show(this) }
+                    ui.dialogAction(Box(355, 302, 60, 22), "S\u00ec", primary = true) { save(game, overwrite = true) }
                 })
                 TacticArchiveWrite.Full -> message(game, "Archivio tattiche pieno.")
             }
@@ -222,7 +222,7 @@ internal class TacticsPage(
         ui.modal(Box(176, 191, 289, 101), "PC Calcio v1.0")
         ui.text(message, Box(190, 223, 260, 24), 11, BLACK, Align.CENTER, face = Face.POSITION,
             emphasis = name?.let { message.indexOf(it) until message.indexOf(it) + it.length }, emphasisColor = DARK_GREEN)
-        ui.button(Box(299, 260, 44, 22), "Ok", accentInitial = true) { game.show(this) }
+        ui.dialogAction(Box(299, 260, 44, 22), "Ok") { game.show(this) }
     })
 
     private fun edit(game: ManagerGameView, change: TacticEditor.() -> TacticEditor) =
@@ -278,9 +278,9 @@ internal class TacticsPage(
             val entry = selected?.let(entries::get) as? TacticArchiveEntry.Saved
             frame(Box(148, 340, 235, 44), SKY)
             entry?.let { text(it.tactic.tactic.name, Box(150, 342, 231, 40), 15, BLACK, Align.CENTER, bold = true) }
-            button(Box(404, 340, 80, 22), "Carica", entry != null, color = FIELD_GREEN, accentInitial = true,
+            button(Box(404, 340, 80, 22), "Carica", entry != null, accentInitial = true,
                 stippleColor = PALE) { parent.edit(game) { load(checkNotNull(entry).tactic) } }
-            button(Box(404, 364, 80, 22), "Annulla", color = FIELD_GREEN, accentInitial = true,
+            button(Box(404, 364, 80, 22), "Annulla", accentInitial = true,
                 stippleColor = PALE) { back(game) }
         }
 

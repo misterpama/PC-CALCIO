@@ -208,7 +208,7 @@ internal class SalePage(
                 text(name, line, 12, RED, face = Face.COPY, ellipsize = true)
                 text(message, line.copy(y = line.y + 14), 12, BLACK, face = Face.COPY)
                 replacement?.let { text(it, line.copy(y = line.y + 28), 12, RED, face = Face.COPY, ellipsize = true) }
-                button(Box(299, dialog.bottom - 31, 43, 22), "Ok") { game.hub(hub) }
+                dialogAction(Box(299, dialog.bottom - 31, 43, 22), "Ok") { game.hub(hub) }
             }
         })
     }

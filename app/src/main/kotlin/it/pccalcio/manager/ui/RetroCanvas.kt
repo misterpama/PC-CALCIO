@@ -255,6 +255,17 @@ internal class RetroCanvas(
         if (enabled) target(hit, click) else if (maskDisabled) shade(b.inset(1), SHADOW)
     }
 
+    fun dialogAction(b: Box, caption: String, primary: Boolean = false, click: () -> Unit) {
+        if (isPressed(b)) frame(b, WORKSPACE) else bevel(b)
+        shade(b.inset(3), if (primary) WHITE else WORKSPACE)
+        text(caption, b.inset(2), 13, BLACK, Align.CENTER, bold = true, emphasis = 0..0)
+        target(b, click)
+    }
+
+    fun alertCopy(
+        copy: String, box: Box, color: Int = BLACK, align: Align = Align.LEFT, emphasis: IntRange? = null,
+    ) = text(copy, box, 12, color, align, face = Face.COPY, emphasis = emphasis)
+
     fun panel(b: Box, title: String) {
         fill(Box(b.x + 3, b.y + 3, b.w, b.h), SHADOW)
         frame(b, BLUE)

@@ -152,14 +152,14 @@ internal class HubPage(private val hub: ManagerFlow.Hub) : ManagerPage {
         game.show(OverlayPage(this) { ui, _ ->
             with(ui) {
                 modal(Box(152, 155, 336, 169), "PC Calcio - Abbandono del Campionato")
-                text("Sei sicuro che vuoi abbandonare il Campionato attuale?",
-                    Box(160, 190, 320, 18), 14, BLACK, Align.CENTER)
-                listOf("Seleziona:", "Si - Per abbandonare il Campionato attuale.",
-                    "     (e tornare al Menu Principale)", "No - Per continuare il Campionato attuale.").forEachIndexed { i, line ->
-                    text(line, Box(178, 219 + 14 * i, 290, 14), 13, if (i == 1 || i == 3) RED else BLACK)
-                }
-                button(Box(171, 295, 58, 20), "No") { game.show(HubPage(exit.cancel())) }
-                button(Box(411, 295, 58, 20), "Si") { exit.confirm(); game.show(LauncherPage) }
+                alertCopy("Sei sicuro che vuoi abbandonare il Campionato attuale ?",
+                    Box(160, 194, 320, 16), align = Align.CENTER)
+                alertCopy("Seleziona:", Box(178, 222, 290, 16))
+                alertCopy("S\u00ec- Per abbandonare il Campionato attuale.", Box(184, 236, 284, 16), emphasis = 0..1)
+                alertCopy("(e tornare al Menu Principale)", Box(205, 250, 263, 16))
+                alertCopy("No- Per continuare il Campionato attuale.", Box(184, 264, 284, 16), emphasis = 0..1)
+                dialogAction(Box(171, 295, 58, 20), "No") { game.show(HubPage(exit.cancel())) }
+                dialogAction(Box(411, 295, 58, 20), "S\u00ec", primary = true) { exit.confirm(); game.show(LauncherPage) }
             }
         })
     }
@@ -187,7 +187,7 @@ internal class HubPage(private val hub: ManagerFlow.Hub) : ManagerPage {
         val home = Box(box.x + 11, box.y + 11, width, 9)
         val away = home.copy(x = home.right)
         for ((label, score, cell) in listOf(Triple("CASA", "0", home), Triple("OSPITI", "2", away))) {
-            text(label, cell, 8, PALE, Align.CENTER, face = Face.TILE)
+            text(label, cell, 8, WHITE, Align.CENTER, face = Face.LABEL, scaleX = 1.1f)
             text(score, cell.copy(y = cell.y + 8), 11, WHITE, Align.CENTER, face = Face.SCORE)
         }
     }
@@ -218,10 +218,9 @@ internal class NoticePage(
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
         HubPage(game.flow.showHub(background)).draw(ui, game)
         modal(Box(160, 183, 320, 113), "PC Calcio - Formazione")
-        text("Attenzione !! Ci sono delle defezioni nell'undici iniziale.",
-            Box(168, 220, 304, 18), 13, RED)
-        text("Controlla la tua formazione.", Box(168, 234, 304, 18), 13, BLACK)
-        button(Box(299, 267, 42, 20), "Ok", click = acknowledge)
+        lineupAlert(Box(191, 224, 281, 16))
+        alertCopy("Controlla la tua formazione.", Box(191, 238, 281, 16))
+        dialogAction(Box(299, 267, 42, 20), "Ok", click = acknowledge)
     }
 
     override fun back(game: ManagerGameView) = acknowledge()
@@ -440,13 +439,18 @@ private fun RetroCanvas.archiveConfirmation(saving: Boolean, copy: String, no: (
     val box = if (saving) Box(184, 190, 272, 99) else Box(192, 190, 256, 99)
     shade(Box(192, 132, 257, 17), BLACK)
     modal(box, "PC Calcio - ${if (saving) "Memorizzazione" else "Caricamento"} Campionato")
-    text(copy, Box(197, 224, 246, 22), 13, RED, Align.CENTER)
-    button(Box(if (saving) 203 else 211, 260, 58, 20), "No", accentInitial = true, click = no)
-    button(Box(if (saving) 379 else 371, 260, 58, 20), "S\u00ec", accentInitial = true, click = yes)
+    alertCopy(copy, Box(197, 228, 246, 16), RED, Align.CENTER)
+    dialogAction(Box(if (saving) 203 else 211, 260, 58, 20), "No", click = no)
+    dialogAction(Box(if (saving) 379 else 371, 260, 58, 20), "S\u00ec", primary = true, click = yes)
 }
 
 private fun RetroCanvas.archiveAcknowledgement(acknowledge: () -> Unit) {
     modal(Box(176, 190, 288, 99), "PC Calcio - CARICAMENTO CAMPIONATO")
-    text("Campionato caricato, premi 'Ok' per continuare", Box(184, 225, 272, 21), 13, BLACK, Align.CENTER)
-    button(Box(299, 260, 42, 20), "Ok", accentInitial = true, click = acknowledge)
+    val prefix = "Campionato caricato, premi '"
+    alertCopy("${prefix}Ok' per continuare", Box(184, 228, 272, 16), align = Align.CENTER,
+        emphasis = prefix.length until prefix.length + 2)
+    dialogAction(Box(299, 260, 42, 20), "Ok", click = acknowledge)
 }
+
+internal fun RetroCanvas.lineupAlert(box: Box) =
+    alertCopy("Attenzione !! Ci sono delle defezioni nell'undici iniziale.", box, emphasis = 0..12)

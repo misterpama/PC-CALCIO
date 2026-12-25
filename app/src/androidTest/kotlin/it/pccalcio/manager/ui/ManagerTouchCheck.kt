@@ -594,8 +594,11 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             }
             tap(406, 204)
             capture("archive-load-confirm")
+            check(containsInk(215, 264, 14, 12, PAPER, WORKSPACE) &&
+                containsInk(375, 264, 14, 12, PAPER, WHITE)) { "Archive confirmation button treatments are missing" }
             tap(404, 274)
             capture("archive-load-ack")
+            check(containsInk(200, 232, 240, 11, BLACK, RED)) { "The load acknowledgement lost the red Ok cue" }
             tap(320, 274)
             dismissArrival()
             saveCareer(2)
@@ -696,6 +699,12 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
                 tap(566, 449)
                 check(preflightShowing()) { "The prepared outfield preflight did not open" }
                 capture("playoff-preflight")
+                val warning = Box(188, 199, 280, 16)
+                assertRenderedText("Attenzione !! Ci sono delle defezioni nell'undici iniziale.", warning, 12,
+                    Face.COPY, crop = Box(255, 199, 213, 16), background = PAPER)
+                check(containsInk(188, 201, 66, 13, RED) && !containsInk(255, 201, 213, 13, RED)) {
+                    "Only the opening words of the lineup warning should be red"
+                }
                 tap(208, 297)
                 check(!preflightShowing()) { "Cancelling preflight did not return to the Hub" }
                 tap(566, 449)

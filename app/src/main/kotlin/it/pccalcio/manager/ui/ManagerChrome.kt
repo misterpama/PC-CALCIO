@@ -97,24 +97,38 @@ internal fun RetroCanvas.footerControl(
     val y = box.y
     polygon(iconColor, (x + 4) to (y + 3), (x + 28) to (y + 3),
         (x + 20) to (box.bottom - 4), (x + 4) to (box.bottom - 4))
+    line(x + 9, box.bottom - 5, x + 18, y + 4, WHITE)
+    line(x + 13, box.bottom - 5, x + 22, y + 4, PALE)
     when (icon) {
         FooterIcon.BACK, FooterIcon.FORWARD -> {
-            val center = x + 14
+            val center = x + 15
             val direction = if (icon == FooterIcon.BACK) -1 else 1
             val coordinates = listOf(9 to 12, 0 to 5, 0 to 9, -7 to 9, -7 to 15, 0 to 15, 0 to 19)
+            polygon(SHADOW, *coordinates.map { (dx, dy) -> center + direction * dx + 1 to y + dy + 1 }.toTypedArray())
             polygon(WHITE, *coordinates.map { (dx, dy) -> center + direction * dx to y + dy }.toTypedArray())
         }
 
         FooterIcon.LOAD, FooterIcon.SAVE -> {
-            frame(Box(x + 7, y + 5, 15, 16), INDIGO)
-            fill(Box(x + 10, y + 6, 8, 5), PAPER)
-            fill(Box(x + 11, y + 15, 8, 5), if (icon == FooterIcon.LOAD) PALE else WHITE)
+            val shell = if (icon == FooterIcon.LOAD) 0xFF173C9F.toInt() else 0xFF1535BF.toInt()
+            polygon(BLACK, (x + 6) to (y + 4), (x + 21) to (y + 4), (x + 24) to (y + 7),
+                (x + 24) to (y + 21), (x + 6) to (y + 21))
+            fill(Box(x + 7, y + 5, 15, 15), shell)
+            fill(Box(x + 10, y + 5, 9, 6), PAPER)
+            fill(Box(x + 16, y + 5, 2, 4), SHADOW)
+            fill(Box(x + 10, y + 14, 10, 6), WHITE)
+            fill(Box(x + 11, y + 16, 8, 1), SKY)
+            fill(Box(x + 11, y + 18, 8, 1), PALE)
         }
         FooterIcon.MENU, FooterIcon.NEWS -> {
-            frame(Box(x + 6, y + 5, 16, 16), PAPER, WHITE)
-            repeat(4) { fill(Box(x + 8, y + 8 + 3 * it, 11, 1), if (icon == FooterIcon.NEWS) SHADOW else 0xFFA58215.toInt()) }
+            val menu = icon == FooterIcon.MENU
+            frame(Box(x + 5, y + 6, 17, 17), WHITE, SHADOW)
+            fill(Box(x + 7, y + 8, 13, 3), if (menu) LIME else RED)
+            repeat(3) { row ->
+                fill(Box(x + 7, y + 13 + 3 * row, if (row == 2) 9 else 13, 1), if (menu) DARK_GREEN else SHADOW)
+                fill(Box(x + 13, y + 13 + 3 * row, 1, 1), WHITE)
+            }
         }
-        FooterIcon.PLAY -> football(Box(x + 6, y + 4, 19, 19))
+        FooterIcon.PLAY -> football(Box(x + 9, y + 6, 15, 15))
         FooterIcon.HANDOFF -> {
             oval(Box(x + 8, y + 5, 6, 6), YELLOW)
             oval(Box(x + 16, y + 5, 6, 6), 0xFFF3A255.toInt())

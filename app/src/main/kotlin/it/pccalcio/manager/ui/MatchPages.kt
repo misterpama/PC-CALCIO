@@ -33,12 +33,14 @@ private fun ManagerGameView.finishPreflight(hub: CareerTurn.Hub, play: CareerPla
         is CareerPlay.ConfirmDefections -> show(OverlayPage(home) { ui, _ ->
             with(ui) {
                 modal(Box(160, 162, 320, 155), "PC Calcio - Formazione")
-                text("Attenzione !! Ci sono delle defezioni nell'undici iniziale.", Box(188, 196, 280, 18), 13, RED)
-                text("Vuoi continuare?", Box(188, 210, 270, 18), 13, BLACK)
-                text("NOTA: Se continui, i giocatori indisponibili NON", Box(188, 238, 270, 18), 13, SHADOW)
-                text("appariranno nella partita.", Box(188, 252, 270, 18), 13, SHADOW)
-                button(Box(179, 288, 58, 20), "No") { show(home) }
-                button(Box(403, 288, 58, 20), "Si") { finishPreflight(hub, opening.career.confirmDefections(play)) }
+                lineupAlert(Box(188, 199, 280, 16))
+                alertCopy("Vuoi continuare?", Box(188, 213, 270, 16))
+                alertCopy("NOTA: Se continui, i giocatori indisponibili NON", Box(188, 241, 270, 16), SHADOW)
+                alertCopy("appariranno nella partita.", Box(188, 255, 270, 16), SHADOW)
+                dialogAction(Box(179, 288, 58, 20), "No") { show(home) }
+                dialogAction(Box(403, 288, 58, 20), "S\u00ec", primary = true) {
+                    finishPreflight(hub, opening.career.confirmDefections(play))
+                }
             }
         })
         is CareerPlay.Handoff -> arrive(flow.continueAfter(play))
@@ -269,10 +271,7 @@ internal class PenaltiesPage(
                 text(line, Box(left, box.y + 38 + 14 * index, box.right - left - 9, 16), 11, REPORT_RED,
                     face = Face.POSITION, ellipsize = true)
             }
-            val ok = Box(299, box.bottom - 29, 42, 20)
-            if (isPressed(ok)) frame(ok, WORKSPACE) else bevel(ok)
-            text("Ok", ok.inset(2), 13, BLACK, Align.CENTER, bold = true, emphasis = 0..0, emphasisColor = REPORT_RED)
-            target(ok) { back(game) }
+            dialogAction(Box(299, box.bottom - 29, 42, 20), "Ok") { back(game) }
         }
     }
 
