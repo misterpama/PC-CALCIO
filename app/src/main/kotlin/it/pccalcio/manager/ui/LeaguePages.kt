@@ -96,7 +96,7 @@ private fun RetroCanvas.leader(game: ManagerGameView, clubId: Int) {
     fill(title, BLACK)
     text("LEADER", title, 13, align = Align.CENTER, bold = true)
     fill(badge, WHITE)
-    image(game.badge(clubId), badge)
+    crest(clubId, badge)
 }
 
 private data class LeagueRow(

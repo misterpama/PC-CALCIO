@@ -4,8 +4,11 @@ import android.app.Instrumentation
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -22,6 +25,9 @@ import it.pccalcio.domain.CareerOpeningLoader
 import it.pccalcio.domain.CareerPlay
 import it.pccalcio.domain.CareerTurn
 import it.pccalcio.domain.ManagerFlow
+import it.pccalcio.domain.MatchGateRules
+import it.pccalcio.domain.PriceControl
+import it.pccalcio.domain.Adjustment
 import it.pccalcio.domain.CareerTransfer
 import it.pccalcio.domain.TacticArchive
 import it.pccalcio.domain.TacticArchiveEntry
@@ -57,6 +63,9 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             capture("launcher")
             tap(320, 290)
             capture("setup-empty")
+            assertCrests((0..17).map { id ->
+                Crest(id, 358 + id % 4 * 64, 49 + id / 4 * 77, 48, if (id == 3) 65 else 64)
+            })
             val setup = pixel(35, 64)
             gesture(380, 453, 494, 453)
             check(pixel(35, 64) == setup) { "Releasing a touch over Ritorna fired an unrelated control" }
@@ -115,16 +124,10 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(444, 156)
             tap(578, 452)
 
-            tap(213, 340)
-            capture("sale-empty")
-            tap(140, 121)
-            capture("sale-selected")
-            tap(499, 276)
-            capture("sale-listed")
-            tap(320, 274)
-            tap(579, 452)
+            checkSaleListing()
             tap(534, 340)
             capture("finance-away")
+            assertCrests(listOf(Crest(1, 54, 90, 52, 68)))
             tap(226, 233)
             tap(226, 299)
             tap(253, 316)
@@ -199,6 +202,7 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
                 "The match report omitted public, paid, or advertising figures"
             }
             capture("match-report")
+            assertCrests(listOf(Crest(saved.fixture.homeId, 2, 141, 48, 65), Crest(1, 588, 141, 48, 65)))
             tap(580, 455)
             dismissArrival()
             saveCareer(1)
@@ -237,6 +241,65 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         } finally {
             if (!completed) removeTestArchives()
         }
+    }
+
+    private fun checkSaleListing() {
+        saveCareer(0)
+        val before = (careers.load(0) as CareerArchiveLoad.Loaded).hub
+        val players = before.squads.roster(1).associateBy { it.position }
+        val first = players.getValue(1)
+        val second = players.getValue(2)
+        tap(213, 340)
+        capture("sale-empty")
+        tap(140, 121)
+        capture("sale-selected")
+        tap(499, 277)
+        tap(140, 121)
+        tap(579, 452)
+        saveCareer(0)
+        check((careers.load(0) as CareerArchiveLoad.Loaded).hub.saleListing == null) {
+            "Tapping the same row twice did not clear the draft and return without an acknowledgement"
+        }
+
+        tap(213, 340)
+        tap(140, 121)
+        tap(579, 452)
+        capture("sale-listed")
+        val acknowledgement = pixel(210, 214)
+        tap(140, 137)
+        check(pixel(210, 214) == acknowledgement) { "The acknowledgement let another roster touch through" }
+        tap(320, 277)
+        saveCareer(0)
+        val listed = (careers.load(0) as CareerArchiveLoad.Loaded).hub
+        check(listed.saleListing?.playerId == first.id && listed.saleListing?.askingPrice == first.transferValue &&
+            listed.squads.roster(1) == before.squads.roster(1) && listed.finance == before.finance) {
+            "Listing a player must not transfer the player or change the balance"
+        }
+
+        tap(213, 340)
+        tap(140, 137)
+        tap(596, 264)
+        tap(579, 452)
+        tap(320, 287)
+        saveCareer(0)
+        val replacement = (careers.load(0) as CareerArchiveLoad.Loaded).hub.saleListing
+        check(replacement?.playerId == second.id && replacement.askingPrice == checkNotNull(second.transferValue) + 54_000_000) {
+            "Vendere did not replace the listing or retain its edited asking price"
+        }
+
+        tap(213, 340)
+        tap(140, 137)
+        tap(579, 452)
+        tap(320, 277)
+        saveCareer(0)
+        check((careers.load(0) as CareerArchiveLoad.Loaded).hub.saleListing == null) {
+            "Reopening Vendere and tapping the listed player did not remove the listing"
+        }
+
+        tap(213, 340)
+        tap(140, 121)
+        tap(579, 452)
+        tap(320, 277)
     }
 
     fun reload() {
@@ -323,7 +386,11 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         }
         val fixtures = (if (tied) sequenceOf(9u) else (1u..96u).asSequence()).mapNotNull { seed ->
             var turn = setup.continueCareer(seed) as CareerTurn.Hub
+            val editedVenues = mutableSetOf<Int>()
             while (!turn.isPlayoff) {
+                if (turn.manager.clubId == turn.fixture.homeId && editedVenues.add(turn.manager.clubId)) {
+                    turn = opening.career.adjustVenuePrice(turn, PriceControl.ADVERTISING, Adjustment.INCREASE)
+                }
                 turn = nextHub(step(turn)) ?: return@mapNotNull null
             }
             val kickoff = if (turn.canPassToOpponent) checkNotNull(nextHub(step(turn))) else turn
@@ -369,10 +436,19 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             capture(if (outcome.penalties != null) "playoff-penalties" else "playoff-winner")
             tap(320, if (tied) 290 else 274)
             check(pixel(3, 13) == Color.rgb(134, 170, 28)) { "Confirming the playoff notice did not show the report" }
+            check(hasPlayoffEconomics()) { "Neutral report omitted a capacity, quantity, percentage or receipt" }
+            val venue = checkNotNull(kickoff.finance).venue
+            check(venue.advertisingPrice == 1_500_000) { "The playoff fixture did not retain the edited home price" }
+            val rank = kickoff.progress.standings().first { it.clubId == kickoff.fixture.homeId }.rank - 1
+            val gate = MatchGateRules.calculate(kickoff.fixture, rank, venue)
+            android.util.Log.i("ManagerTouchCheck", "Expected neutral figures: capacity=${venue.capacity}, $gate")
             if (!tied) return
             capture("playoff-report")
+            assertCrests(listOf(Crest(kickoff.fixture.homeId, 2, 141, 48, 65), Crest(kickoff.fixture.awayId, 588, 141, 48, 65)))
             tap(580, 455)
             capture("final-menu")
+            val podium = outcome.acknowledge().continueToFinalMenu().champion.finalStandings().drop(1).take(2)
+            assertCrests(podium.mapIndexed { index, row -> Crest(row.league.clubId, 18 + index * 322, 348, 44, 57) })
             tap(87, 446)
             check(pixel(74, 144) == Color.BLACK) { "The playoff did not open the final standings" }
             capture("final-standings")
@@ -527,16 +603,7 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         if (!captureScreens) return
         val directory = root.resolve("visual-review")
         Files.createDirectories(directory)
-        if (Build.VERSION.SDK_INT < 29 || !view.isHardwareAccelerated) {
-            error("Device capture requires a hardware frame callback")
-        }
-        val committed = CountDownLatch(1)
-        test.runOnMainSync {
-            view.viewTreeObserver.registerFrameCommitCallback { committed.countDown() }
-            view.invalidate()
-        }
-        check(committed.await(10, TimeUnit.SECONDS)) { "No rendered frame for $name" }
-        val image = checkNotNull(test.uiAutomation.takeScreenshot()) { "Could not capture $name" }
+        val image = screenshot(name)
         try {
             val (left, top) = screen(0, 0)
             val (right, bottom) = screen(640, 480)
@@ -551,6 +618,75 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             image.recycle()
         }
     }
+
+    private fun screenshot(name: String): Bitmap {
+        if (Build.VERSION.SDK_INT < 29 || !view.isHardwareAccelerated) {
+            error("Device capture requires a hardware frame callback")
+        }
+        val committed = CountDownLatch(1)
+        test.runOnMainSync {
+            view.viewTreeObserver.registerFrameCommitCallback { committed.countDown() }
+            view.invalidate()
+        }
+        check(committed.await(10, TimeUnit.SECONDS)) { "No rendered frame for $name" }
+        return checkNotNull(test.uiAutomation.takeScreenshot()) { "Could not capture $name" }
+    }
+
+    private data class Crest(val clubId: Int, val x: Int, val y: Int, val width: Int, val height: Int)
+
+    private fun assertCrests(placements: List<Crest>) {
+        val frame = screenshot("crest verification")
+        try {
+            for ((clubId, x, y, width, height) in placements) {
+                val suffix = clubId.toString().padStart(2, '0')
+                val crest = context.assets.open("crests/team-$suffix.png").use { checkNotNull(BitmapFactory.decodeStream(it)) }
+                val (left, top) = screen(x, y)
+                val (right, bottom) = screen(x + width, y + height)
+                val cropLeft = kotlin.math.ceil(left).toInt()
+                val cropTop = kotlin.math.ceil(top).toInt()
+                val w = right.toInt() - cropLeft
+                val h = bottom.toInt() - cropTop
+                val reference = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                try {
+                    val canvas = Canvas(reference)
+                    canvas.translate(-cropLeft.toFloat(), -cropTop.toFloat())
+                    val span = minOf((right - left) / crest.width, (bottom - top) / crest.height)
+                    val midX = (left + right) / 2
+                    val midY = (top + bottom) / 2
+                    val dx = crest.width * span / 2
+                    val dy = crest.height * span / 2
+                    val bytes = w * h
+                    val actual = IntArray(bytes).also { frame.getPixels(it, 0, w, cropLeft, cropTop, w, h) }
+                    val expected = IntArray(bytes)
+                    fun colorError(destination: RectF): Double {
+                        canvas.drawColor(Color.WHITE)
+                        canvas.drawBitmap(crest, null, destination, Paint(Paint.FILTER_BITMAP_FLAG))
+                        reference.getPixels(expected, 0, w, 0, 0, w, h)
+                        return actual.indices.sumOf { i ->
+                            abs(Color.red(actual[i]) - Color.red(expected[i])) +
+                                abs(Color.green(actual[i]) - Color.green(expected[i])) +
+                                abs(Color.blue(actual[i]) - Color.blue(expected[i]))
+                        } / (bytes * 3.0)
+                    }
+                    val fit = colorError(RectF(midX - dx, midY - dy, midX + dx, midY + dy))
+                    val stretched = colorError(RectF(left, top, right, bottom))
+                    check(fit < 3.0 && fit <= stretched + 0.15) {
+                        "Crest $clubId bounds or appearance differ at ($x,$y): aspect-fit error=$fit, stretch error=$stretched"
+                    }
+                } finally {
+                    crest.recycle()
+                    reference.recycle()
+                }
+            }
+        } finally {
+            frame.recycle()
+        }
+    }
+
+    private fun hasPlayoffEconomics() = listOf(
+        intArrayOf(108, 79, 186, 13), intArrayOf(108, 101, 146, 13), intArrayOf(265, 101, 30, 13),
+        intArrayOf(484, 57, 130, 13), intArrayOf(484, 79, 130, 13), intArrayOf(484, 101, 130, 13),
+    ).all { (x, y, w, h) -> containsInk(x, y, w, h, Color.BLACK) }
 
     private fun publishedScores() = containsInk(251, 186, 26, 18, Color.rgb(207, 207, 207)) ||
         containsInk(251, 186, 26, 18, Color.WHITE)

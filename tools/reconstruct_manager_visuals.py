@@ -8,6 +8,7 @@ import csv
 import json
 import re
 import struct
+from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -703,10 +704,48 @@ def check_runtime_art(assets):
     return paths
 
 
+APPROVED_CRESTS = (
+    ("Milan", "b2d84b9d717d62e68c52c8d98324df7d38a5e7c729a864237adf77c7eb94fb57"),
+    ("Juventus", "7686829e596fd8190c8274ec418c3cbbbf029aa37b8660047195f797a1f6a4f3"),
+    ("Sampdoria", "6824e3917baa1ee1a4e71edd2a4ce5afe11dfedbffdc96108e8325abcc0a73c7"),
+    ("Lazio", "5e48c6bfd544f1edd502074b2cd36982e71ba1a41197a89e7c4113f645f1c30e"),
+    ("Parma", "59e3a146527eb9b04246df700ae0e18794c99f82f4f4416fe5ddfbc96aec5785"),
+    ("Napoli", "36300d0ba57cf2c00f16731d11d540a8e80aa0303b3a291218f0751e6ac43a36"),
+    ("Roma", "c56e66e1cc0e2bb78cd936cd89e0bfef2b58f2f7864daaf4f3803b7254bdf742"),
+    ("Torino", "e98d490848dc9b5b9abd5ac1be88455248bace078679d14ab9c97645e8a23b9d"),
+    ("Foggia", "e968fb457ca1c8ef87ded0bd8cb42817ab9785180532a3bf726dd60299e50e52"),
+    ("Cremonese", "a273569dd66eb9bac53c541aaa239c96264df70849b1d7b38d99475c1ba55106"),
+    ("Genoa", "daa47c64e88b13ecf494cd23e6ffef948caf5cab843b03fd0539d59a280d9104"),
+    ("Cagliari", "80196ffdb587c1e66ab227d5d6943a8a66ff1aca11bef9d27bb428969087b451"),
+    ("Inter", "4b051aa3eca80c7e7cae0cada19a0050f143f42ccf9783d7efbc3afbea91759b"),
+    ("Reggiana", "d7d36d806504400d2c40f5c2f86006852a622cf95b5fa07fecf752ebf0fb0274"),
+    ("Fiorentina", "e0439bdee360ecfb4b10c2363d90e540a79112017d2bf8488378190cb2d4076e"),
+    ("Bari", "48da77042c65e41fa2bdbc3323133eb523668be7a8ee804a2c85d03a6c0f353e"),
+    ("Brescia", "bf03b281eb7ca5922bac2ac3abc543c5d78e7f56e164eb35a1e5371abac83d97"),
+    ("Padova", "d2875666e7326a6d764a1832c2bc695c31e8f49bb6c9f41869998a466a626653"),
+)
+
+
+def check_approved_crests(assets, manifest):
+    clubs = read_json(assets / "seasons/1994-95.json")["teams"]
+    club_names = {club["id"]: club["name"] for club in clubs if club["id"] != 18}
+    require(club_names == {i: name for i, (name, _) in enumerate(APPROVED_CRESTS)}, "Wrong crest club IDs or names")
+    bindings = {r["id"]: r["recreatedPath"] for r in manifest["resources"] if r["id"].startswith("club.badge.")}
+    require(bindings == {f"club.badge.{i:02}": f"crests/team-{i:02}.png" for i in club_names},
+            "Wrong approved crest manifest bindings")
+    for i, (name, approved_hash) in enumerate(APPROVED_CRESTS):
+        path = assets / bindings[f"club.badge.{i:02}"]
+        require(sha256(path.read_bytes()).hexdigest() == approved_hash, f"Approved {name} crest bytes changed")
+        with Image.open(path) as image:
+            require(image.size == (48, 65 if name == "Lazio" else 64) and image.format == "PNG",
+                    f"Wrong {name} crest format or dimensions")
+
+
 def check(assets, apk=None):
     manifest = read_json(assets / MANIFEST)
     require(manifest["logicalViewport"] == VIEWPORT and manifest["originalPayloadsExported"] is False,
             "Unexpected viewport or original-payload status")
+    check_approved_crests(assets, manifest)
     ids, sources, paths = set(), set(), {MANIFEST}
     counts = dict.fromkeys(STATES, 0)
     for r in manifest["resources"]:

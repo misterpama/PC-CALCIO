@@ -7,10 +7,12 @@ import it.pccalcio.domain.CareerTurn
 import it.pccalcio.domain.LeagueFixture
 import it.pccalcio.domain.ManagerFlow
 import it.pccalcio.domain.MatchGate
+import it.pccalcio.domain.MatchGateRules
 import it.pccalcio.domain.MatchInput
 import it.pccalcio.domain.MatchOutcome
 import it.pccalcio.domain.SeasonPlayer
 import it.pccalcio.domain.Side
+import it.pccalcio.manager.R
 import java.util.Locale
 
 private const val REPORT_BASE = 0xFF869E8A.toInt()
@@ -72,7 +74,7 @@ private class MatchLineupsPage(
             val home = index == 0
             val crest = Box(if (home) 24 else 568, 92, 48, 65)
             fill(crest, WHITE)
-            image(game.badge(club), crest)
+            crest(club, crest)
             val coach = Box(if (home) 72 else 388, 123, 180, 34)
             fill(coach, 0xFF211603.toInt())
             shade(coach, 0xFF4B3009.toInt())
@@ -96,7 +98,7 @@ private class MatchLineupsPage(
 
 internal data class ReportData(
     val fixture: LeagueFixture, val outcome: MatchOutcome, val gate: MatchGate?, val roster: (Int) -> List<SeasonPlayer>,
-    val managers: List<CareerManager>,
+    val managers: List<CareerManager>, val reportedCapacity: Int? = null,
 )
 
 internal class MatchReportPage(
@@ -143,7 +145,7 @@ internal class MatchReportPage(
         fun spectators(value: Int) = "${formatNumber(value)} spettatori"
         val playoff = data.fixture.matchday > 34
         reportField(Box(19, 55, 280, 17), 80, "STADIO", if (playoff) "Campo neutro" else club.stadium)
-        reportField(Box(19, 77, 280, 17), 80, "PUBBLICO", if (playoff) "" else spectators(club.capacity))
+        reportField(Box(19, 77, 280, 17), 80, "PUBBLICO", spectators(data.reportedCapacity ?: club.capacity))
         reportField(Box(19, 99, 280, 17), 80, "BIGLIETTI", gate?.let { spectators(it.spectators) }.orEmpty())
         reportField(Box(341, 55, 278, 17), 136, "INCASSO", gate?.ticketRevenue?.let(::lire).orEmpty())
         reportField(Box(341, 77, 278, 17), 136, "CARTELLONI PUBBLIC.", gate?.advertisingPercentage?.let(::percent).orEmpty())
@@ -166,7 +168,7 @@ internal class MatchReportPage(
     private fun RetroCanvas.clubBanner(game: ManagerGameView, club: Int, home: Boolean) {
         val crest = Box(if (home) 2 else 588, 141, 48, 65)
         fill(crest, WHITE)
-        image(game.badge(club), crest)
+        crest(club, crest)
         val team = Box(if (home) 52 else 374, 141, 214, 22)
         fill(team, REPORT_TEAM)
         val align = if (home) Align.LEFT else Align.RIGHT
@@ -263,11 +265,30 @@ internal class PenaltiesPage(
 
 internal fun ManagerGameView.playoffReport(screen: ManagerFlow.PlayoffMatchReport, lastTurn: CareerTurn.Hub?): ManagerPage {
     val report = screen.report
-    val managers = lastTurn?.participants?.map { it.manager }.orEmpty()
-    return MatchReportPage(ReportData(report.fixture, report.outcome, null, report.squads::roster, managers)) {
+    val hub = checkNotNull(lastTurn)
+    val fixture = report.fixture
+    val managers = hub.participants.map { it.manager }
+    val venue = if (hub.manager.clubId == fixture.homeId) {
+        checkNotNull(hub.finance).venue
+    } else {
+        // A managed first finalist receives the handoff before kickoff. Unmanaged clubs never edit their prices.
+        check(managers.none { it.clubId == fixture.homeId })
+        openingVenue(fixture.homeId)
+    }
+    val rank = hub.progress.standings().first { it.clubId == fixture.homeId }.rank - 1
+    val gate = MatchGateRules.calculate(fixture, rank, venue)
+    return MatchReportPage(ReportData(fixture, report.outcome, gate, report.squads::roster, managers, venue.capacity)) {
         arrive(screen.continueToFinalMenu(), lastTurn)
     }
 }
+
+private val championshipCaptions = listOf(
+    "A.C." to "MILAN", "JUVENTUS" to "TORINO", "SAMPDORIA" to "U.C.", "S.S." to "LAZIO",
+    "PARMA" to "A.C.", "S.S.C." to "NAPOLI", "A.S." to "ROMA", "TORINO" to "CALCIO",
+    "FOGGIA" to "CALCIO", "CREMONESE" to "U.S.", "GENOA" to "1893", "CAGLIARI" to "CALCIO",
+    "INTER MILANO" to "F.C.", "REGGIANA" to "A.C.", "A.C." to "FIORENTINA", "A.S." to "BARI",
+    "BRESCIA" to "CALCIO", "PADOVA" to "CALCIO",
+)
 
 internal class FinalePage(private val menu: ManagerFlow.FinalMenu, private val lastTurn: CareerTurn.Hub?) : ManagerPage {
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
@@ -277,13 +298,20 @@ internal class FinalePage(private val menu: ManagerFlow.FinalMenu, private val l
         val winnerGreen = 0xFF419600.toInt()
         checker(title, winnerGreen, 0xFF0000F7.toInt())
         text("ALBO D'ORO", title, 28, YELLOW, Align.CENTER, face = Face.HEADING, shadow = BLACK)
-        championRibbon()
-        image(game.badge(champion.clubId), Box(39, 83, 99, 132))
+        val ribbon = Box(65, 23, 190, 310)
+        drawable(game.illustration(R.drawable.manager_finale_ribbon), ribbon)
+        val stripe = game.illustration(R.drawable.manager_finale_ribbon_stripe)
+        stripe.setTint(if (champion.clubId == 3) 0xFF24A3DF.toInt() else 0xFF232321.toInt())
+        drawable(stripe, ribbon)
+        crest(champion.clubId, Box(39, 83, 99, 132))
         text("CAMPIONE DEL", Box(174, 143, 296, 25), 25, align = Align.CENTER, face = Face.HEADING)
         text("CAMPIONATO", Box(174, 165, 296, 25), 25, align = Align.CENTER, face = Face.HEADING)
-        val name = Box(174, 219, 296, 28)
-        fill(name, RED)
-        text(game.club(champion.clubId).name.uppercase(), name, 25, align = Align.CENTER, face = Face.HEADING, shadow = BLACK)
+        val (first, second) = championshipCaptions[champion.clubId]
+        listOf(first, second).forEachIndexed { index, caption ->
+            val label = Box(174, 219 + 44 * index, 296, 28)
+            fill(label, RED)
+            text(caption, label.inset(2), 25, align = Align.CENTER, face = Face.HEADING, shadow = BLACK)
+        }
         scudetto(winnerGreen)
         rows.drop(1).take(2).forEachIndexed { index, row ->
             val x = 15 + index * 322
@@ -291,8 +319,8 @@ internal class FinalePage(private val menu: ManagerFlow.FinalMenu, private val l
             fill(Box(x, 343, 281, 67), WHITE)
             checker(Box(x + 52, 345, 227, 21), SKY, PALE)
             checker(Box(x + 52, 367, 227, 42), SKY, 0xFF0000F7.toInt())
-            image(game.badge(row.league.clubId), Box(x + 3, 348, 44, 57))
-            text("${row.rank}. CLASSIFICATO", Box(x + 52, 345, 224, 21), 18, BLACK, Align.CENTER, bold = true)
+            crest(row.league.clubId, Box(x + 3, 348, 44, 57))
+            text("${row.rank}\u00ba CLASSIFICATO", Box(x + 52, 345, 224, 21), 18, BLACK, Align.CENTER, bold = true)
             text(game.club(row.league.clubId).name, Box(x + 52, 371, 224, 32), 20, align = Align.CENTER, bold = true, shadow = BLACK)
         }
         footerControl(Box(36, 432, 123, 28), "Classifica", FooterIcon.NEWS) {
@@ -300,18 +328,6 @@ internal class FinalePage(private val menu: ManagerFlow.FinalMenu, private val l
         }
         footerControl(Box(256, 432, 132, 28), "Prossima stagione", FooterIcon.PLAY) { game.arrive(menu.startNextSeason()) }
         footerControl(Box(500, 432, 118, 28), "Menu principale", FooterIcon.MENU) { back(game) }
-    }
-
-    private fun RetroCanvas.championRibbon() {
-        polygon(SHADOW, 84 to 99, 65 to 58, 85 to 34, 122 to 31, 145 to 36, 165 to 26,
-            205 to 31, 237 to 42, 251 to 58, 201 to 51, 159 to 61, 118 to 48, 95 to 58, 102 to 94)
-        polygon(PAPER, 91 to 89, 74 to 57, 92 to 39, 119 to 38, 151 to 44, 169 to 34,
-            204 to 39, 235 to 49, 205 to 45, 169 to 45, 151 to 54, 119 to 44, 96 to 47, 85 to 60)
-        polygon(SHADOW, 71 to 206, 101 to 207, 107 to 236, 99 to 265, 106 to 330,
-            91 to 311, 82 to 331, 78 to 287, 83 to 250)
-        line(83, 219, 95, 239, PAPER)
-        line(95, 239, 87, 267, PAPER)
-        line(87, 267, 91, 308, PAPER)
     }
 
     private fun RetroCanvas.scudetto(green: Int) {

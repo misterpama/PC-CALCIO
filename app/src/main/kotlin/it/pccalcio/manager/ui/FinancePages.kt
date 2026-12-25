@@ -4,6 +4,7 @@ import it.pccalcio.domain.Adjustment
 import it.pccalcio.domain.CareerTurn
 import it.pccalcio.domain.PriceControl
 import it.pccalcio.domain.ResultBonus
+import it.pccalcio.manager.R
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -103,7 +104,7 @@ private fun RetroCanvas.financeIdentity(game: ManagerGameView, hub: CareerTurn.H
     val crest = Box(54, 90, 52, 68)
     fill(crest.copy(x = 56, y = 92), SHADOW)
     fill(crest, WHITE)
-    image(game.badge(hub.manager.clubId), crest)
+    crest(hub.manager.clubId, crest)
     val name = Box(x, y, 168, 17)
     val club = name.copy(y = name.bottom)
     fill(name, BLACK)
@@ -160,8 +161,14 @@ internal class FinancePage(
         ).forEachIndexed { index, (labels, field, value) ->
             val tickets = index == 0
             bevel(Box(if (tickets) 16 else 331, 199, 290, 43), BLACK)
-            val art = Box(if (tickets) 17 else 526, 200, if (tickets) 67 else 94, 41)
-            if (tickets) ticketArt(art) else advertisingArt(art)
+            if (tickets) {
+                fill(Box(17, 200, 67, 41), PALE)
+                drawable(game.illustration(R.drawable.manager_finance_ticket), Box(17, 188, 67, 53))
+            } else {
+                drawable(game.illustration(R.drawable.manager_finance_advertising), Box(526, 200, 94, 41))
+                text("DINAMIC", Box(530, 210, 73, 10), 12, BLUE, Align.CENTER, face = Face.TURN)
+                text("MULTIMEDIA", Box(528, 222, 77, 10), 10, DARK_GREEN, Align.CENTER, bold = true)
+            }
             val caption = Box(if (tickets) 85 else 437, 200, if (tickets) 115 else 88, 41)
             decisionCaption(caption, labels)
             val x = if (tickets) 201 else 332
@@ -176,10 +183,10 @@ internal class FinancePage(
         val repayLimit = finance.credit.toLong() / creditStep * creditStep
         val borrow = borrowDraft.coerceAtMost(borrowLimit)
         val repay = repayDraft.coerceAtMost(repayLimit)
-        creditControl(true, borrow, borrowLimit, adjust = { direction ->
+        creditControl(game, true, borrow, borrowLimit, adjust = { direction ->
             game.show(FinancePage(hub, borrow + direction.step(creditStep), repay))
         }, accept = { game.show(FinancePage(career.borrowCredit(hub, borrow), repayDraft = repay)) })
-        creditControl(false, repay, repayLimit, adjust = { direction ->
+        creditControl(game, false, repay, repayLimit, adjust = { direction ->
             game.show(FinancePage(hub, borrow, repay + direction.step(creditStep)))
         }, accept = { game.show(FinancePage(career.repayCredit(hub, repay), borrow)) })
         bevel(Box(64, 343, 499, 43), BLACK)
@@ -212,12 +219,12 @@ internal class FinancePage(
     }
 
     private fun RetroCanvas.creditControl(
-        borrow: Boolean, value: Long, limit: Long, adjust: (Adjustment) -> Unit, accept: () -> Unit,
+        game: ManagerGameView, borrow: Boolean, value: Long, limit: Long, adjust: (Adjustment) -> Unit, accept: () -> Unit,
     ) {
         val x = if (borrow) 201 else 332
         bevel(Box(if (borrow) 16 else 331, 265, 290, 43), BLACK)
         val art = Box(if (borrow) 17 else 553, 266, 67, 41)
-        cashArt(art, borrow)
+        drawable(game.illustration(R.drawable.manager_finance_notes), art, mirrored = !borrow)
         decisionCaption(Box(if (borrow) 85 else 437, 266, 115, 41),
             listOf(if (borrow) "AUMENTARE IL" else "RIDURRE IL", "CREDITO DI"))
         decisionStepper(x, 266, millions(value), WHITE, RED, value > 0, value < limit, adjust)
@@ -244,35 +251,6 @@ private fun RetroCanvas.decisionStepper(
     text(value, box, 16, tint, Align.CENTER, face = Face.SCORE)
     arrowControl(Box(x, y + 25, 51, 16), Direction.UP, plus) { change(Adjustment.INCREASE) }
     arrowControl(Box(x + 53, y + 25, 51, 16), Direction.DOWN, minus) { change(Adjustment.DECREASE) }
-}
-
-private fun RetroCanvas.ticketArt(box: Box) {
-    fill(box, PALE)
-    repeat(3) { index ->
-        val x = box.x + 6 + 7 * index
-        val y = box.y + 4 + 7 * index
-        frame(Box(x, y, 46, 18), if (index == 2) 0xFFFFCD72.toInt() else 0xFFE2B0A0.toInt(), SHADOW)
-        text("BIGLIETTO", Box(x + 3, y + 1, 37, 15), 10, BLACK, Align.CENTER, bold = true)
-        fill(Box(x + 41, y + 2, 1, 14), SHADOW)
-    }
-}
-
-private fun RetroCanvas.advertisingArt(box: Box) {
-    fill(box, DARK_GREEN)
-    polygon(WORKSPACE, box.x to (box.y + 28), box.right to (box.y + 20), box.right to box.bottom,
-        box.x to box.bottom)
-    frame(Box(box.x + 9, box.y + 9, box.w - 15, 19), WHITE, SHADOW)
-    text("PUBBLICITA'", Box(box.x + 11, box.y + 10, box.w - 19, 17), 12, RED, Align.CENTER, bold = true)
-}
-
-private fun RetroCanvas.cashArt(box: Box, borrow: Boolean) {
-    fill(box, PALE)
-    listOf(4 to 19, 22 to 8, 31 to 24).forEachIndexed { index, (dx, dy) ->
-        val x = box.x + dx
-        val y = box.y + dy
-        repeat(4) { frame(Box(x, y + 3 - it, 29, 10), if (borrow) PAPER else 0xFFCDC19B.toInt(), SHADOW) }
-        fill(Box(x + 11, y + 1, 6, 11), if (index == 0) 0xFFA37D57.toInt() else WHITE)
-    }
 }
 
 internal fun Adjustment.step(value: Long) = if (this == Adjustment.INCREASE) value else -value

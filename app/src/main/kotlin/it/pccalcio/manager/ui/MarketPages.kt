@@ -98,58 +98,43 @@ internal class PurchasePage(
 
 internal class SalePage(
     private val hub: CareerTurn.Hub,
-    private val selected: Int? = hub.saleListing?.playerId,
+    private val initialPlayer: Int? = hub.saleListing?.playerId,
     private val first: Int = 0,
 ) : ManagerPage {
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
         banner(game, hub, clubTone = MARKET_GOLD)
         val roster = hub.squads.roster(hub.manager.clubId).associateBy(SeasonPlayer::position)
-        val player = roster.values.firstOrNull { it.id == selected }
         val listing = hub.saleListing
-        val listed = listing != null && listing.playerId == selected
+        val player = roster.values.firstOrNull { it.id == listing?.playerId }
         marketRows(Box(5, 63, 355, 404), "VENDITA GIOCATORE", MARKET_TEAL, first, 22) { index, row ->
             val item = roster[index + 1]
-            val active = item != null && item.id == selected
+            val active = item != null && item.id == listing?.playerId
             rosterRow(game, row.copy(w = row.w - 61), index + 1, item, active, statistics = INDIGO, selectedNameInk = YELLOW)
             val price = if (item != null && item.id == listing?.playerId) listing.askingPrice else item?.transferValue
             marketValue(row, item, price, active)
-            if (item != null) target(row) { game.show(SalePage(hub, item.id, first)) }
+            if (item != null && item.transferValue != null) target(row) {
+                game.show(SalePage(game.opening.career.toggleSaleListing(hub, item.id), initialPlayer, first))
+            }
         }
         bevel(Box(359, 91, 19, 376), BLACK)
         bevel(Box(360, 112, 15, 334))
-        arrowControl(Box(360, 94, 15, 16), Direction.UP, first > 0) { game.show(SalePage(hub, selected, first - 1)) }
+        arrowControl(Box(360, 94, 15, 16), Direction.UP, first > 0) { game.show(SalePage(hub, initialPlayer, first - 1)) }
         arrowControl(Box(360, 448, 15, 16), Direction.DOWN, first + 22 < (roster.keys.maxOrNull() ?: 0)) {
-            game.show(SalePage(hub, selected, first + 1))
+            game.show(SalePage(hub, initialPlayer, first + 1))
         }
         marketCard(game, hub, 386, 142)
         marketOfferPanel(Box(386, 197, 247, 90), "Vendita di:")
         fill(Box(393, 245, 234, 35), WORKSPACE)
         text(player?.let(game::playerName).orEmpty(), Box(393, 223, 234, 21), 17, BLACK, Align.CENTER, bold = true)
-        val value = if (listed) listing.askingPrice else player?.transferValue
-        marketAmount(Box(434, 253, 173, 22), value, listed, listed) { direction ->
-            game.show(SalePage(game.opening.career.adjustAskingPrice(hub, direction), selected, first))
-        }
-        button(Box(438, 276, 146, 17), if (listed) "Ritira dal mercato" else "Metti in vendita", player?.transferValue != null) {
-            val next = game.opening.career.toggleSaleListing(hub, checkNotNull(player).id)
-            val newPage = SalePage(next, selected, first)
-            if (next.saleListing?.playerId == player.id) {
-                game.show(OverlayPage(newPage) { canvas, _ ->
-                    with(canvas) {
-                        modal(Box(200, 183, 240, 114), "PC Calcio - VENDITA GIOCATORE")
-                        text(player.name.orEmpty(), Box(224, 219, 192, 17), 13, RED, face = Face.POSITION)
-                        text("Inserito nella lista delle vendite.", Box(224, 233, 196, 17), 12, BLACK, face = Face.POSITION)
-                        button(Box(299, 266, 43, 22), "Ok") { game.show(newPage) }
-                    }
-                })
-            } else game.message(newPage, "Calciomercato",
-                if (listed) "${player.name.orEmpty()} ritirato dal mercato." else "Non ci sono posti disponibili nel mercato.")
+        marketAmount(Box(434, 253, 173, 22), listing?.askingPrice, listing != null, listing != null) { direction ->
+            game.show(SalePage(game.opening.career.adjustAskingPrice(hub, direction), initialPlayer, first))
         }
         bevel(Box(386, 295, 248, 126), BLACK)
         fill(Box(389, 298, 242, 23), INDIGO)
         fill(Box(389, 322, 242, 47), SHADOW)
         checker(Box(389, 370, 242, 48), BLACK, INDIGO)
         text("Migliore offerta", Box(389, 298, 242, 23), 19, align = Align.CENTER, bold = true, shadow = BLACK)
-        val bid = listing?.bestOffer?.takeIf { listed }
+        val bid = listing?.bestOffer
         bid?.let { readout(Box(391, 337, 216, 24), game.club(it.buyer).name, millions(it.price)) }
         button(Box(408, 380, 88, 28), "Accetta", bid != null) { resolve(game, accepted = true) }
         button(Box(514, 380, 96, 28), "Rifiuta", bid != null) { resolve(game, accepted = false) }
@@ -160,14 +145,39 @@ internal class SalePage(
     private fun resolve(game: ManagerGameView, accepted: Boolean) {
         val (next, message) = when (val result = game.opening.career.resolveSale(hub, accepted)) {
             is CareerTransfer.Accepted -> SalePage(result.hub) to "${result.record.player.name.orEmpty()} ceduto."
-            is CareerTransfer.Declined -> SalePage(result.hub, selected, first) to "Offerta rifiutata."
-            is CareerTransfer.Offered -> SalePage(result.hub, selected, first) to "Offerta registrata."
+            is CareerTransfer.Declined -> SalePage(result.hub, initialPlayer, first) to "Offerta rifiutata."
+            is CareerTransfer.Offered -> SalePage(result.hub, initialPlayer, first) to "Offerta registrata."
             is CareerTransfer.Rejected -> this to result.issue.copyText()
         }
         game.message(next, "Calciomercato", message)
     }
 
-    override fun back(game: ManagerGameView) = game.hub(hub)
+    override fun back(game: ManagerGameView) {
+        val listing = hub.saleListing?.playerId
+        if (listing == initialPlayer) {
+            game.hub(hub)
+            return
+        }
+        val roster = hub.squads.roster(hub.manager.clubId).associateBy(SeasonPlayer::id)
+        val name = roster[initialPlayer ?: listing]?.name.orEmpty()
+        val replacement = if (initialPlayer != null) roster[listing]?.name else null
+        val message = when {
+            listing == null -> "\u00e8 stato eliminato dalla lista delle vendite."
+            replacement != null -> "\u00e8 stato sostituito nella lista delle vendite da"
+            else -> "\u00e8 stato inserito nella lista delle vendite."
+        }
+        val dialog = if (replacement == null) Box(200, 183, 240, 114) else Box(180, 176, 280, 128)
+        game.show(OverlayPage(this) { canvas, _ ->
+            with(canvas) {
+                modal(dialog, "PC Calcio - VENDITA GIOCATORE")
+                val line = Box(dialog.x + 24, dialog.y + 36, dialog.w - 36, 14)
+                text(name, line, 12, RED, face = Face.COPY, ellipsize = true)
+                text(message, line.copy(y = line.y + 14), 12, BLACK, face = Face.COPY)
+                replacement?.let { text(it, line.copy(y = line.y + 28), 12, RED, face = Face.COPY, ellipsize = true) }
+                button(Box(299, dialog.bottom - 31, 43, 22), "Ok") { game.hub(hub) }
+            }
+        })
+    }
 }
 
 private fun RetroCanvas.marketRows(

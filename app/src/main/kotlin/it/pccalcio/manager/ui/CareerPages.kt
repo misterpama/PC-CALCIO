@@ -85,7 +85,7 @@ internal class SetupPage(private val setup: ManagerFlow.Setup) : ManagerPage {
             val tile = Box(358 + index % 4 * 64, 49 + index / 4 * 77, 48, if (index == 3) 65 else 64)
             fill(Box(tile.x + 2, tile.y + 2, tile.w, tile.h), SHADOW)
             fill(tile, WHITE)
-            image(game.badge(id), tile)
+            crest(id, tile)
             if (id !in registration.availableClubs) shade(tile, BLACK)
             else if (pending != null) target(tile) { game.show(SetupPage(setup.edit { selectClub(id) })) }
         }
@@ -255,7 +255,7 @@ internal fun RetroCanvas.managerCard(game: ManagerGameView, hub: CareerTurn.Hub,
     text("$index", number, 15, align = Align.CENTER, face = Face.TURN)
     text(hub.manager.name, manager.inset(2), 14, BLACK, Align.CENTER, bold = true, ellipsize = true)
     text(game.club(hub.manager.clubId).name, club, 15, PAPER, Align.CENTER, bold = true)
-    image(game.badge(hub.manager.clubId), crest)
+    crest(hub.manager.clubId, crest)
 }
 
 private class LoadCareerPage(private val listing: ManagerFlow.LoadArchive, private val savedAt: Instant? = null) : ManagerPage {

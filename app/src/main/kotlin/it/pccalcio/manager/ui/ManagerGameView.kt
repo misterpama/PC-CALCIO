@@ -24,6 +24,7 @@ import android.widget.EditText
 import it.pccalcio.domain.CareerOpeningLoader
 import it.pccalcio.domain.CareerTurn
 import it.pccalcio.domain.ManagerFlow
+import it.pccalcio.domain.VenuePrices
 import it.pccalcio.domain.SeasonPlayer
 import it.pccalcio.domain.TacticArchive
 import org.json.JSONObject
@@ -100,6 +101,11 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
     }
 
     internal fun club(id: Int) = clubs.getValue(id)
+    internal fun openingVenue(id: Int): VenuePrices {
+        val team = (0 until clubsData.length()).asSequence().map(clubsData::getJSONObject)
+            .first { it.getInt("id") == id }
+        return VenuePrices(team.getInt("stadiumCapacity"), team.getInt("ticketPrice"), team.getInt("seasonTicketPrice"))
+    }
     internal fun careerSavedAt(slot: Int): Instant? = try {
         Files.getLastModifiedTime(careerDirectory.resolve("career-$slot.pcc")).toInstant()
     } catch (_: IOException) {
@@ -107,7 +113,6 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
     }
     internal fun playerName(player: SeasonPlayer) =
         (surnames[player.originClubId to player.name] ?: player.name.orEmpty()).replace('\u00f7', '\u00f6')
-    internal fun badge(id: Int) = "club.badge.${id.toString().padStart(2, '0')}"
     internal fun illustration(path: String): Bitmap = illustrationBitmaps.getOrPut(path) {
         activity.assets.open("visual/illustrations/$path.png").use {
             checkNotNull(BitmapFactory.decodeStream(it)) { "Invalid illustration: $path" }

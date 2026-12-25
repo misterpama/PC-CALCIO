@@ -169,7 +169,7 @@ internal fun RetroCanvas.squadCard(game: ManagerGameView, box: Box, clubId: Int,
     fill(box.copy(x = x + 3, y = y + 3), SHADOW)
     fill(box, BLACK)
     fill(crest, WHITE)
-    image(game.badge(clubId), crest)
+    crest(clubId, crest)
     text(manager, name.inset(1), 17, PALE, Align.CENTER, bold = true, ellipsize = true)
     fill(club, WHITE)
     text(game.club(clubId).name, club, 17, BLACK, Align.CENTER, bold = true)

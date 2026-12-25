@@ -96,13 +96,26 @@ internal class RetroCanvas(
 
     fun image(id: String, box: Box) = bitmap(assets.image(id), box)
 
+    fun crest(clubId: Int, box: Box) {
+        val image = assets.image("club.badge.${clubId.toString().padStart(2, '0')}")
+        val scale = minOf(box.w.toFloat() / image.width, box.h.toFloat() / image.height)
+        val width = image.width * scale
+        val height = image.height * scale
+        val x = box.x + (box.w - width) / 2
+        val y = box.y + (box.h - height) / 2
+        canvas.drawBitmap(image, null, RectF(x, y, x + width, y + height), sprite)
+    }
+
     fun bitmap(image: Bitmap, box: Box) {
         canvas.drawBitmap(image, null, box.rect(), sprite)
     }
 
-    fun drawable(image: Drawable, box: Box) {
+    fun drawable(image: Drawable, box: Box, mirrored: Boolean = false) {
         image.setBounds(box.x, box.y, box.right, box.bottom)
+        val saved = canvas.save()
+        if (mirrored) canvas.scale(-1f, 1f, box.x + box.w / 2f, 0f)
         image.draw(canvas)
+        canvas.restoreToCount(saved)
     }
 
     fun polygon(color: Int, vararg points: Pair<Int, Int>, outline: Int? = null) {
