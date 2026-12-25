@@ -36,10 +36,11 @@ object OriginalMatchRules : MatchRules {
 
     private fun goals(team: EligiblePlayers, side: Side, count: Int, random: GameRandom): List<Goal> {
         var minute = 25
-        return List(count) {
-            val player = team.pick(5..11, random)
+        return (0 until count).mapNotNull {
+            // An exhausted 5..11 band can have fit defenders, but must never credit an absent player.
+            val player = team.pick(5..11, random) ?: team.pick(2..4, random)
             minute += random.bounded(60) / (count + 2) + 5
-            Goal(side, player.id, minute)
+            player?.let { Goal(side, it.id, minute) }
         }
     }
 
@@ -47,8 +48,8 @@ object OriginalMatchRules : MatchRules {
         val count = random.bounded(5) + 2 * (random.bounded(20) == 0).unit()
         var minute = 10
         var sendOffs = 0
-        return List(count) {
-            val player = team.pick(1..11, random)
+        return (0 until count).mapNotNull {
+            val player = team.pick(1..11, random) ?: return@mapNotNull null
             minute += random.bounded(9) + 1
             val card = when {
                 sendOffs == 3 || random.bounded(10) != 0 -> Card.YELLOW
@@ -64,8 +65,8 @@ object OriginalMatchRules : MatchRules {
     private fun injuries(team: EligiblePlayers, roundIndex: Int, random: GameRandom): List<Injury> {
         val count = injuryBounds.count { random.bounded(it) == 0 }
         val injured = mutableSetOf<Int>()
-        return List(count) {
-            val player = team.pick(1..11, random, injured)
+        return (0 until count).mapNotNull {
+            val player = team.pick(1..11, random, injured) ?: return@mapNotNull null
             injured += player.id
             random.bounded(19) // The original consumes a separate value roll before drawing duration.
             Injury(team.teamId, player.id, roundIndex, random.bounded(6) + 1)
@@ -85,11 +86,11 @@ private class EligiblePlayers(lineup: MatchLineup) {
     private val playersByPosition = available.groupBy { it.position }
     val rating = available.filter { it.position < 12 }.sumOf { it.rating }
 
-    fun pick(positions: IntRange, random: GameRandom, excluded: Set<Int> = emptySet()): LineupPlayer {
+    fun pick(positions: IntRange, random: GameRandom, excluded: Set<Int> = emptySet()): LineupPlayer? {
         val eligible = playersByPosition.mapNotNull { (position, players) ->
             players.firstOrNull { it.id !in excluded && position in positions }?.let { position to it }
         }.toMap()
-        check(eligible.isNotEmpty()) { "No available player for team $teamId in $positions" }
+        if (eligible.isEmpty()) return null
         repeat(1_000) {
             // Rejection consumes the same draws as the DOS slot lookup.
             val position = positions.first + random.bounded(positions.last - positions.first + 1)

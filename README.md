@@ -35,8 +35,8 @@ Build the release APK:
 The [Manager visual manifest](app/src/main/assets/visual/manifest.json) records
 original resource metadata beside the replacements. The visual asset generator
 validates the supplied crests without rewriting them. Unmapped records are not
-runtime assets. The native UI still requires screen-by-screen verification
-against DOS and final career and device acceptance.
+runtime assets. The native UI was reviewed screen by screen against DOS.
+Physical-device acceptance is separate from the emulator checks below.
 
 The [Manager visual specification](docs/manager-visual-spec.json) pins the
 independent art inputs used by `tools\preview_manager_v1_review.py`. The offline
@@ -51,18 +51,23 @@ License.
 On a disposable emulator, install both debug APKs built with
 `:app:assembleDebug :app:assembleDebugAndroidTest`. Run the first two checks in
 order; the second reads and removes the test saves written by the first.
-The last check uses a playoff archive prepared by the Kotlin engine and
-exercises the finale and rollover through touch:
+The career checks start from live Manager setup and drive the Android
+controls; the single-manager run saves after matchday 17 and resumes in a
+new process. The two-manager run reaches a naturally tied playoff.
 
 ```powershell
 adb -s emulator-5580 shell am instrument -w -e gameplay true it.pccalcio.manager.test/it.pccalcio.manager.ui.VisualAssetsCheck
 adb -s emulator-5580 shell am instrument -w -e gameplay reload it.pccalcio.manager.test/it.pccalcio.manager.ui.VisualAssetsCheck
-adb -s emulator-5580 shell am instrument -w -e gameplay finale it.pccalcio.manager.test/it.pccalcio.manager.ui.VisualAssetsCheck
+adb -s emulator-5580 shell am instrument -w -e gameplay career-start it.pccalcio.manager.test/it.pccalcio.manager.ui.VisualAssetsCheck
+adb -s emulator-5580 shell am force-stop it.pccalcio.manager
+adb -s emulator-5580 shell am instrument -w -e gameplay career-resume it.pccalcio.manager.test/it.pccalcio.manager.ui.VisualAssetsCheck
+adb -s emulator-5580 shell am instrument -w -e gameplay career-shared it.pccalcio.manager.test/it.pccalcio.manager.ui.VisualAssetsCheck
 ```
 
-Each check must print `OK:`. These are touch and persistence smoke tests, not
-an end-to-end season run or a visual parity check. The unavailable-goalkeeper
-preflight and tied direct-result playoff still differ from stock DOS.
+Each check must print `OK:`. The career runs cover all 34 matchdays, final
+standings, and kickoff in the following season. An unavailable starting
+goalkeeper blocks kickoff until replaced, and a level direct-result playoff
+uses the stock deciding goal rather than a penalty shootout.
 
 ## Scope
 

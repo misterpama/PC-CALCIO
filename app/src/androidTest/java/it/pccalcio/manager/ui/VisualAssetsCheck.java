@@ -75,6 +75,18 @@ public final class VisualAssetsCheck extends Instrumentation {
                     new ManagerTouchCheck(this, captureScreens).regularFinale();
                     yield "; outright Juventus title, podium, final standings and rollover from day 34";
                 }
+                case "career-start" -> {
+                    new ManagerTouchCheck(this, captureScreens).newCareer(373, false);
+                    yield "; fresh live career through matchday 17 and saved checkpoint";
+                }
+                case "career-resume" -> {
+                    new ManagerTouchCheck(this, captureScreens).resumeCareer();
+                    yield "; cold reload, live end of a complete single-manager season, and rollover";
+                }
+                case "career-shared" -> {
+                    new ManagerTouchCheck(this, captureScreens).newCareer(418, true);
+                    yield "; fresh two-manager career, shared fixtures, managed playoff, and rollover";
+                }
                 default -> "";
             };
             result.putString("stream", "\nOK: pitch, 22 markers, 18 badges, 9 hub tiles, and "

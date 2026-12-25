@@ -106,7 +106,9 @@ the managed report when both finalists are CPU. A managed playoff shows the
 title notice and report before the final menu. The notice renderer has a 5–4
 penalties branch for a draw (`0x1fe81`), but stock **Risultato** first awards
 the first finalist a goal when its simulation ends level (`0x21455`). The
-playoff remains outside the regular results ledger.
+Android direct-result path does the same without inventing a scorer or
+advancing the simulation seed. The playoff remains outside the regular
+results ledger.
 **Classifica** returns to the final menu; **Menu principale** exits without
 starting another season or writing a save. The final table preserves the DOS
 display quirk from `0xdf00`: after a playoff the champion displays 35 games
@@ -223,19 +225,25 @@ computer fixtures and opens the next managed turn. The headless flow gives
 an explicit lineup-defection acknowledgement when the next managed XI has
 absences. Acknowledging it does not play a match or skip the later Gioca
 preflight. The original trace displays the TV award notice before that
-warning when an award is due. Match finance drafts are
-not stored by a pre-match save, as observed in the original. The archive is
-not wired to Android dialogs yet.
+warning when an award is due. The Android archive dialogs use the same
+explicit save and load flow; pre-match saves do not store finance drafts.
 
 The later full-screen DOS replay distinguishes two **Gioca** checks.
 Unavailable outfield starters show a **No / Sì** confirmation; **Sì**
 excludes them from the match. An injured or suspended starting goalkeeper
 instead gives a blocking **Ok** notice. In the Lazio career the original
 blocked kickoff on matchdays 10 and 28, then allowed it after swapping that
-keeper with an available reserve in **Formazione**. The current engine
-groups the unavailable keeper with other defections and rejects swapping
-absent players, so the visual proof does not establish functional parity
-for either of those keeper behaviors.
+keeper with an available reserve in **Formazione**. Android applies the
+same block and permits that particular swap without clearing the absence
+or allowing other unavailable players to be swapped.
+
+The scorer selection still uses DOS positions 5–11 when at least one of
+those starters is available. When the entire band is unavailable, the
+Android engine prevents a result-simulation failure by using eligible
+outfield starters in positions 2–4. If there is nobody eligible, it keeps
+the score without inventing a scorer; bookings and injuries also stop when
+no eligible player remains. This recovery case is not claimed as a verified
+DOS result.
 
 ## Credit, market purchase, and separate managed turns
 

@@ -5,6 +5,7 @@ import it.pccalcio.domain.Card
 import it.pccalcio.domain.CareerManager
 import it.pccalcio.domain.CareerPlay
 import it.pccalcio.domain.CareerTurn
+import it.pccalcio.domain.FormationIssue
 import it.pccalcio.domain.LeagueFixture
 import it.pccalcio.domain.ManagerFlow
 import it.pccalcio.domain.MatchGate
@@ -28,7 +29,14 @@ private fun ManagerGameView.finishPreflight(hub: CareerTurn.Hub, play: CareerPla
     val home = HubPage(flow.showHub(hub))
     when (play) {
         is CareerPlay.Invalid -> show(OverlayPage(home) { ui, _ ->
-            ui.acknowledgement("Formazione", play.issue.copyText()) { show(home) }
+            if (play.issue == FormationIssue.GOALKEEPER_UNAVAILABLE) with(ui) {
+                modal(Box(160, 183, 320, 113), "PC Calcio - Formazione")
+                alertCopy("Attenzione !! Hai il portiere infortunato o squalificato.",
+                    Box(183, 222, 282, 14), LIME)
+                alertCopy("Non puoi giocare senza lui. Controlla la tua formazione.",
+                    Box(183, 236, 282, 14), LIME)
+                dialogAction(Box(299, 267, 42, 20), "Ok") { show(home) }
+            } else ui.acknowledgement("Formazione", play.issue.copyText()) { show(home) }
         })
         is CareerPlay.ConfirmDefections -> show(OverlayPage(home) { ui, _ ->
             with(ui) {
@@ -251,24 +259,18 @@ internal class MatchReportPage(
 
 private fun percent(value: Int) = String.format(Locale.ROOT, "%.1f%%", value.toDouble())
 
-internal class PenaltiesPage(
+internal class PlayoffNoticePage(
     private val notice: ManagerFlow.PlayoffNotice,
     private val next: ManagerPage,
 ) : ManagerPage {
     override fun draw(ui: RetroCanvas, game: ManagerGameView) {
         next.draw(ui, game)
         val name = game.club(notice.championClub).name
-        val penalties = notice.penalties
         with(ui) {
-            val box = if (penalties == null) Box(224, 183, 192, 113) else Box(176, 169, 288, 141)
+            val box = Box(224, 183, 192, 113)
             modal(box, "Spareggio")
-            val lines = if (penalties == null) listOf("Fine dello Spareggio.", "$name ha vinto lo scudetto.")
-            else listOf("Fine dei tempi supplementari,", "le squadre hanno pareggiato la serie dei rigori",
-                "ha vinto $name per ${maxOf(penalties.home, penalties.away)} a ${minOf(penalties.home, penalties.away)},",
-                "conquistando lo scudetto.")
-            val left = box.x + if (penalties == null) 23 else 30
-            lines.forEachIndexed { index, line ->
-                text(line, Box(left, box.y + 38 + 14 * index, box.right - left - 9, 16), 11, REPORT_RED,
+            listOf("Fine dello Spareggio.", "$name ha vinto lo scudetto.").forEachIndexed { index, line ->
+                text(line, Box(247, box.y + 38 + 14 * index, 160, 16), 11, REPORT_RED,
                     face = Face.POSITION, ellipsize = true)
             }
             dialogAction(Box(299, box.bottom - 29, 42, 20), "Ok") { back(game) }

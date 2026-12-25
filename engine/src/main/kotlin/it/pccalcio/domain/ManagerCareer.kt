@@ -278,7 +278,11 @@ class ManagerCareer(
         return when (val check = hub.squads.formation(hub.manager.clubId)) {
             FormationReadiness.Ready -> playChecked(hub, gateIfNeeded())
             is FormationReadiness.Invalid -> CareerPlay.Invalid(check.issue)
-            is FormationReadiness.Defections -> CareerPlay.ConfirmDefections(check.players, hub, gateIfNeeded())
+            is FormationReadiness.Defections -> {
+                if (hub.squads.roster(hub.manager.clubId).any { it.position == 1 && it.absence != null }) {
+                    CareerPlay.Invalid(FormationIssue.GOALKEEPER_UNAVAILABLE)
+                } else CareerPlay.ConfirmDefections(check.players, hub, gateIfNeeded())
+            }
         }
     }
 
@@ -346,7 +350,7 @@ class ManagerCareer(
         }
     }
 
-    private fun playRegular(hub: CareerTurn.Hub, scheduled: RegularSeasonTurn.Managed, gate: MatchGate?): CareerPlay.Report {
+    internal fun playRegular(hub: CareerTurn.Hub, scheduled: RegularSeasonTurn.Managed, gate: MatchGate?): CareerPlay.Report {
         val fixture = scheduled.fixture
         val prepared = hub.squads
         val lineups = prepared.matchInput(fixture)

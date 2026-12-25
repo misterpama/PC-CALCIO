@@ -146,7 +146,13 @@ class CareerReferenceTest {
         var turn = opening.setup().enterName("REF").selectClub(1).continueCareer(1234u)
         var played = 0
         while (turn is CareerTurn.Hub) {
-            val report = when (val play = career.play(turn)) {
+            val roster = turn.squads.roster(turn.manager.clubId)
+            val startingKeeper = roster.single { it.position == 1 }
+            val ready = if (startingKeeper.absence == null) turn else {
+                val replacement = roster.first { it.position > 11 && it.goalkeeper && it.absence == null }
+                (career.swapPositions(turn, startingKeeper.id, replacement.id) as CareerSwap.Accepted).hub
+            }
+            val report = when (val play = career.play(ready)) {
                 is CareerPlay.Report -> play
                 is CareerPlay.ConfirmDefections -> career.confirmDefections(play) as CareerPlay.Report
                 else -> error("Invalid turn at ${turn.fixture}: $play")

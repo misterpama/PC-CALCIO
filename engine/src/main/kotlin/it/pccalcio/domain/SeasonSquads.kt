@@ -96,7 +96,8 @@ class SeasonSquads(rosters: Map<Int, List<SeasonPlayer>>) {
         val squad = roster(clubId)
         val first = squad.first { it.id == firstId }
         val second = squad.first { it.id == secondId }
-        if (first.absence != null || second.absence != null) {
+        if ((first.absence != null || second.absence != null) &&
+            !replacesAbsentKeeper(first, second) && !replacesAbsentKeeper(second, first)) {
             return FormationSwap.Rejected(FormationIssue.UNAVAILABLE_SELECTION)
         }
         if (first.position == second.position) return FormationSwap.Accepted(this)
@@ -172,6 +173,10 @@ class SeasonSquads(rosters: Map<Int, List<SeasonPlayer>>) {
 
     internal fun afterPlayoff(fixture: LeagueFixture, outcome: MatchOutcome): SeasonSquads = applyIncidents(fixture, outcome)
 
+    private fun replacesAbsentKeeper(starter: SeasonPlayer, replacement: SeasonPlayer): Boolean =
+        starter.position == 1 && starter.goalkeeper && starter.absence != null &&
+            replacement.position > 11 && replacement.goalkeeper && replacement.absence == null
+
     private fun validateStarters(starters: List<SeasonPlayer>): FormationIssue? = when {
         starters.map(SeasonPlayer::position) != (1..11).toList() -> FormationIssue.STARTER_POSITIONS
         !starters.first().goalkeeper -> FormationIssue.GOALKEEPER_REQUIRED
@@ -192,7 +197,7 @@ class FormationInspection internal constructor(
     fun select(playerId: Int): FormationInspection = FormationInspection(roster, roster.single { it.id == playerId })
 }
 
-enum class FormationIssue { STARTER_POSITIONS, GOALKEEPER_REQUIRED, FOREIGN_LIMIT, UNAVAILABLE_SELECTION }
+enum class FormationIssue { STARTER_POSITIONS, GOALKEEPER_REQUIRED, GOALKEEPER_UNAVAILABLE, FOREIGN_LIMIT, UNAVAILABLE_SELECTION }
 
 sealed interface FormationReadiness {
     data object Ready : FormationReadiness

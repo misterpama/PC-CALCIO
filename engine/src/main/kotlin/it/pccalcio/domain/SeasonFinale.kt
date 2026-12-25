@@ -27,10 +27,13 @@ sealed interface SeasonFinale {
         internal val seed: UInt get() = completed.seed
 
         internal fun play(squads: SeasonSquads, matchRules: MatchRules): Champion {
-            val outcome = matchRules.simulate(squads.matchInput(fixture), completed.seed)
-            val penaltyScore = if (outcome.score.home == outcome.score.away) Score(5, 4) else null
-            val champion = if (outcome.score.home >= outcome.score.away) fixture.homeId else fixture.awayId
-            val report = PlayoffReport(fixture, outcome, penaltyScore, squads.afterPlayoff(fixture, outcome))
+            val simulated = matchRules.simulate(squads.matchInput(fixture), completed.seed)
+            val score = simulated.score
+            // Direct Risultato awards the first finalist a goal after simulation, with no scorer or RNG draw.
+            val outcome = if (score.home == score.away) simulated.copy(score = score.copy(home = score.home + 1))
+                else simulated
+            val champion = if (outcome.score.home > outcome.score.away) fixture.homeId else fixture.awayId
+            val report = PlayoffReport(fixture, outcome, squads.afterPlayoff(fixture, outcome))
             return Champion(champion, completed.progress, report, outcome.nextSeed)
         }
     }
@@ -41,7 +44,6 @@ data class FinalStanding(val rank: Int, val league: LeagueStanding, val played: 
 class PlayoffReport internal constructor(
     val fixture: LeagueFixture,
     val outcome: MatchOutcome,
-    val penalties: Score?,
     val squads: SeasonSquads,
 )
 

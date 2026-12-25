@@ -41,7 +41,11 @@ class SeasonReplayTest {
                     assertEquals(callsBefore, rules.calls)
                     career.confirmDefections(play) as CareerPlay.Report
                 }
-                is CareerPlay.Invalid -> error("Invalid formation on ${hub.fixture}: ${play.issue}")
+                is CareerPlay.Invalid -> {
+                    // This oracle calls the DOS result routine directly, without UI preflight.
+                    assertEquals(FormationIssue.GOALKEEPER_UNAVAILABLE, play.issue)
+                    career.playRegular(hub, (hub.turn as HubMatch.Regular).scheduled, gate = null)
+                }
                 is CareerPlay.Handoff -> error("Unexpected handoff in a one-manager replay")
                 is CareerPlay.PlayoffResult -> error("Unexpected playoff in the regular-season replay")
             }
@@ -91,11 +95,11 @@ class SeasonReplayTest {
     }
 
     @Test
-    fun `two leaders tied on points play for the title and a draw uses the original penalty result`() {
+    fun `direct result awards a level playoff to the first finalist without inventing an event or RNG draw`() {
         val completed = tiedSeason()
         val season = completed.progress.season
         assertEquals(listOf(0, 1), completed.progress.standings().take(2).map(LeagueStanding::clubId))
-        val squads = playoffSquads(season)
+        val squads = playoffSquads(season).addInjury(0, 1, PlayerAbsence(AbsenceCause.INJURY, 33, 3))
         val participants = listOf(0, 1).map { club -> CareerParticipant(CareerManager("Manager $club", club), tactic) }
         val preparedClubs = mutableListOf<Int>()
         val coach = ComputerFormation { _, fixture, club ->
@@ -118,11 +122,16 @@ class SeasonReplayTest {
         })
         val finished = CareerTurn.Finished(CareerState(participants, squads, null), completed, career)
         val flow = flow(career, squads)
-        val away = flow.showFinale(finished) as ManagerFlow.Hub
+        val away = (flow.showFinale(finished) as ManagerFlow.DefectionsNotice).acknowledge()
         assertTrue(away.turn.isPlayoff)
         assertEquals(0, away.turn.manager.clubId)
         assertEquals(34, away.turn.results().matchday)
-        val swapped = career.swapPositions(away.turn, 11, 12) as CareerSwap.Accepted
+        assertEquals(FormationIssue.GOALKEEPER_UNAVAILABLE, (career.play(away.turn) as CareerPlay.Invalid).issue)
+        assertEquals(0, matches)
+        val fitKeeper = (career.swapPositions(away.turn, 13, 1) as CareerSwap.Accepted).hub
+        assertEquals(1, fitKeeper.squads.roster(0).single { it.id == 13 }.position)
+        assertEquals(13, fitKeeper.squads.roster(0).single { it.id == 1 }.position)
+        val swapped = career.swapPositions(fitKeeper, 11, 12) as CareerSwap.Accepted
         val save = flow.showHub(swapped.hub).openSaveArchive().requestSave(1).confirm() as ManagerFlow.SaveArchive
         assertEquals(CareerArchiveEntry.Saved(participants.first().manager, 35), save.entries()[1])
         val restored = flow.mainMenu().enterManager().openLoadArchive().select(1).requestLoad().confirm()
@@ -136,9 +145,8 @@ class SeasonReplayTest {
         val play = career.play(home.turn) as CareerPlay.PlayoffResult
         val notice = flow.showPlayoffResult(play)
         assertEquals(1, notice.championClub)
-        assertEquals(Score(5, 4), notice.penalties)
         val report = notice.acknowledge()
-        assertEquals(Score(1, 1), report.report.outcome.score)
+        assertEquals(MatchOutcome(Score(2, 1), emptyList(), emptyList(), emptyList(), 43u), report.report.outcome)
         val menu = report.continueToFinalMenu()
         val finalTable = menu.openFinalStandings()
         assertEquals(1, finalTable.rows.first().league.clubId)
@@ -178,7 +186,7 @@ class SeasonReplayTest {
         val menu = flow(career, squads).showFinale(completedCareer) as ManagerFlow.FinalMenu
         assertEquals(listOf(1, 0), preparedClubs)
         assertEquals(0, menu.champion.clubId)
-        assertNull(requireNotNull(menu.champion.playoff).penalties)
+        assertEquals(Score(0, 2), requireNotNull(menu.champion.playoff).outcome.score)
         assertEquals(43u, menu.champion.nextSeed)
     }
 
@@ -214,7 +222,7 @@ class SeasonReplayTest {
     }
 
     private fun playoffSquads(season: RegularSeason) = SeasonSquads(season.clubNames.keys.associateWith {
-        (1..12).map { SeasonPlayer(it, it, 50, goalkeeper = it == 1) }
+        (1..13).map { SeasonPlayer(it, it, 50, goalkeeper = it == 1 || it == 13) }
     })
 
     private fun flow(career: ManagerCareer, squads: SeasonSquads): ManagerFlow {

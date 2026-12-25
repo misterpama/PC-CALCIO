@@ -44,7 +44,6 @@ class ManagerFlow(private val opening: CareerOpening, directory: Path) {
 
     inner class PlayoffNotice internal constructor(private val play: CareerPlay.PlayoffResult) : Arrival {
         val championClub: Int get() = play.champion.clubId
-        val penalties: Score? get() = play.report.penalties
         fun acknowledge(): PlayoffMatchReport = PlayoffMatchReport(play)
     }
 

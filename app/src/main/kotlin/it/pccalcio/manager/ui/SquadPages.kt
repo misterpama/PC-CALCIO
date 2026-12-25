@@ -196,6 +196,7 @@ private fun RetroCanvas.squadAverage(box: Box, rating: Int?) {
 internal fun FormationIssue.copyText() = when (this) {
     FormationIssue.STARTER_POSITIONS -> "La formazione titolare non e completa."
     FormationIssue.GOALKEEPER_REQUIRED -> "Il numero 1 deve essere un portiere."
+    FormationIssue.GOALKEEPER_UNAVAILABLE -> "Il portiere titolare non e disponibile."
     FormationIssue.FOREIGN_LIMIT -> "Troppi giocatori stranieri in formazione."
     FormationIssue.UNAVAILABLE_SELECTION -> "Il giocatore selezionato non e disponibile."
 }

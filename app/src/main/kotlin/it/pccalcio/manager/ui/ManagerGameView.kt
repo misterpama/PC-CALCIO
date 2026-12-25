@@ -95,6 +95,7 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
     private val point = FloatArray(2)
     private var pressed: Target? = null
     private var activePointer = MotionEvent.INVALID_POINTER_ID
+    internal var nextCareerSeed: () -> UInt = { Random.nextInt().toUInt() }
     internal val highlightedPitch: Bitmap by lazy {
         val pitch = assets.image("tattiche.pitch")
         val pixels = IntArray(pitch.width * pitch.height)
@@ -149,7 +150,7 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
     internal fun hub(turn: CareerTurn.Hub) = show(HubPage(flow.showHub(turn)))
 
     internal fun start(setup: ManagerFlow.Setup) {
-        when (val turn = setup.continueCareer(Random.nextInt().toUInt())) {
+        when (val turn = setup.continueCareer(nextCareerSeed())) {
             is CareerTurn.Hub -> hub(turn)
             is CareerTurn.Finished -> arrive(flow.showFinale(turn))
         }
@@ -166,7 +167,7 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
             }
             is ManagerFlow.TelevisionNotice -> TelevisionPage(arrival) { arrive(arrival.acknowledge(), lastTurn) }
             is ManagerFlow.DefectionsNotice -> NoticePage(arrival.turn) { arrive(arrival.acknowledge(), lastTurn) }
-            is ManagerFlow.PlayoffNotice -> PenaltiesPage(arrival, playoffReport(arrival.acknowledge(), lastTurn))
+            is ManagerFlow.PlayoffNotice -> PlayoffNoticePage(arrival, playoffReport(arrival.acknowledge(), lastTurn))
             is ManagerFlow.PlayoffMatchReport -> playoffReport(arrival, lastTurn)
             is ManagerFlow.FinalMenu -> FinalePage(arrival, lastTurn)
         })

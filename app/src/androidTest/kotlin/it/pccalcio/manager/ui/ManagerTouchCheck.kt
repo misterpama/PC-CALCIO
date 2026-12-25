@@ -27,7 +27,9 @@ import it.pccalcio.domain.CareerArchiveLoad
 import it.pccalcio.domain.CareerOpeningLoader
 import it.pccalcio.domain.CareerNews
 import it.pccalcio.domain.CareerPlay
+import it.pccalcio.domain.CareerSwap
 import it.pccalcio.domain.CareerTurn
+import it.pccalcio.domain.FormationIssue
 import it.pccalcio.domain.InjuryContext
 import it.pccalcio.domain.ManagerFlow
 import it.pccalcio.domain.MatchGate
@@ -38,6 +40,9 @@ import it.pccalcio.domain.AbsenceCause
 import it.pccalcio.domain.PriceControl
 import it.pccalcio.domain.Adjustment
 import it.pccalcio.domain.CareerTransfer
+import it.pccalcio.domain.MatchOutcome
+import it.pccalcio.domain.Score
+import it.pccalcio.domain.Side
 import it.pccalcio.domain.TacticArchive
 import it.pccalcio.domain.TacticArchiveEntry
 import it.pccalcio.domain.TacticalPhase
@@ -541,8 +546,8 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
     fun regularFinale() {
         val slot = 8
         check(careers.load(slot) == CareerArchiveLoad.Empty)
-        var turn = opening.setup().enterName("REF").selectClub(1).continueCareer(1257u) as CareerTurn.Hub
-        while (turn.fixture.matchday < 34) turn = checkNotNull(nextHub(step(turn)))
+        var turn = opening.setup().enterName("REF").selectClub(1).continueCareer(2512u) as CareerTurn.Hub
+        while (turn.fixture.matchday < 34) turn = checkNotNull(nextHub(step(fitKeeper(turn))))
         val expected = (step(turn) as ManagerFlow.FinalMenu).champion.finalStandings().take(3).map { it.league.clubId }
         check(expected == listOf(1, 3, 0)) { "The pinned season did not finish with Juventus, Lazio and Milan" }
         try {
@@ -658,30 +663,11 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
 
     fun finale(tied: Boolean) {
         check((8..9).all { careers.load(it) == CareerArchiveLoad.Empty }) { "Run the finale check with free slots 8 and 9" }
-        val setup = (0..17).fold(opening.setup()) { registration, club ->
-            registration.enterName("FINALE ${club + 1}").selectClub(club)
-        }
-        val fixtures = (if (tied) sequenceOf(9u) else (1u..96u).asSequence()).mapNotNull { seed ->
-            var turn = setup.continueCareer(seed) as CareerTurn.Hub
-            val editedVenues = mutableSetOf<Int>()
-            while (!turn.isPlayoff) {
-                if (turn.manager.clubId == turn.fixture.homeId && editedVenues.add(turn.manager.clubId)) {
-                    turn = opening.career.adjustVenuePrice(turn, PriceControl.ADVERTISING, Adjustment.INCREASE)
-                }
-                turn = nextHub(step(turn)) ?: return@mapNotNull null
-            }
-            val kickoff = if (turn.canPassToOpponent) checkNotNull(nextHub(step(turn))) else turn
-            val outcome = step(kickoff) as? ManagerFlow.PlayoffNotice ?: return@mapNotNull null
-            if ((outcome.penalties != null) != tied) return@mapNotNull null
-            if (!tied) {
-                val warning = opening.career.play(kickoff) as? CareerPlay.ConfirmDefections ?: return@mapNotNull null
-                if (kickoff.squads.roster(kickoff.manager.clubId).none {
-                    it.position in 2..11 && it.id in warning.playerIds
-                }) return@mapNotNull null
-            }
-            Triple(turn, kickoff, outcome)
-        }
-        val (playoff, kickoff, outcome) = fixtures.firstOrNull() ?: error("No managed playoff fixture for the requested notice")
+        val playoff = preparedPlayoff(if (tied) 39u else 896u, listOf(1, 0, 3, 15))
+        val kickoff = if (playoff.canPassToOpponent) checkNotNull(nextHub(step(playoff))) else playoff
+        val outcome = step(kickoff) as ManagerFlow.PlayoffNotice
+        val report = outcome.acknowledge().report
+        check(report.outcome.hasDecidingGoal() == tied && kickoff.fixture.homeId == kickoff.manager.clubId)
         try {
             careers.save(8, playoff)
             launchArchive(8)
@@ -717,36 +703,42 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             }
             if (tied) {
                 capture("playoff-lineups")
-                check(kickoff.fixture.homeId == 10 && kickoff.fixture.awayId == 7)
-                listOf("Giuseppe Marchioro" to 74, "Nedo Sonetti" to 390).forEach { (coach, x) ->
-                    assertRenderedText(coach, Box(x, 125, 176, 30), 17, Face.LABEL, PAPER, Align.CENTER,
+                listOf(kickoff.fixture.homeId to 74, kickoff.fixture.awayId to 390).forEach { (club, x) ->
+                    assertRenderedText(managerClubVisual(club).coach, Box(x, 125, 176, 30), 17, Face.LABEL, PAPER, Align.CENTER,
                         background = 0xFF211603.toInt(), stippleColor = 0xFF4B3009.toInt())
                 }
                 assertRenderedText("Campo Neutral", Box(190, 153, 260, 27), 17, Face.LABEL, WHITE, Align.CENTER)
-                assertRenderedText("Pel\u00e9", Box(344, 417, 203, 18), 17, Face.LABEL, WHITE, Align.RIGHT)
             }
             continueFromLineups()
-            capture(if (outcome.penalties != null) "playoff-penalties" else "playoff-winner")
-            tap(320, if (tied) 290 else 274)
+            capture(if (tied) "playoff-direct-tiebreak" else "playoff-winner")
+            tap(320, 274)
             check(pixel(3, 13) == Color.rgb(134, 170, 28)) { "Confirming the playoff notice did not show the report" }
+            assertReportScore(report.outcome.score)
             val venue = checkNotNull(kickoff.finance).venue
             check(venue.advertisingPrice == 1_500_000) { "The playoff fixture did not retain the edited home price" }
             val rank = kickoff.progress.standings().first { it.clubId == kickoff.fixture.homeId }.rank - 1
             val gate = MatchGateRules.calculate(kickoff.fixture, rank, venue)
             assertReportEconomics("Campo neutro", venue.capacity, gate)
             if (!tied) return
-            assertRenderedText("Pel\u00e9", Box(330, 250, 87, 11), 10, Face.POSITION, background = PAPER)
+            listOf(Triple(Side.HOME, kickoff.fixture.homeId, 175), Triple(Side.AWAY, kickoff.fixture.awayId, 330))
+                .forEach { (side, club, x) ->
+                    val scorer = report.outcome.goals.first { it.side == side }.playerId
+                    val player = report.squads.roster(club).single { it.id == scorer }
+                    assertRenderedText((view as ManagerGameView).playerName(player), Box(x, 250, 87, 11), 10,
+                        Face.POSITION, background = PAPER)
+                }
             listOf(240, 349).forEach { y ->
                 check(containsInk(153, y - 4, 9, 8, BLACK)) { "The report scroll arrow at $y is missing" }
                 tap(157, y)
             }
-            assertRenderedText("Galante", Box(26, 250, 89, 11), 10, Face.POSITION, background = PAPER)
             capture("playoff-report")
             assertCrests(listOf(Crest(kickoff.fixture.homeId, 2, 141, 48, 65), Crest(kickoff.fixture.awayId, 588, 141, 48, 65)))
             tap(580, 455)
             capture("final-menu")
-            check(containsInk(145, 29, 23, 8, Color.RED) && containsInk(92, 52, 19, 8, Color.BLUE)) {
-                "Genoa's independently drawn ribbon did not display both club colors"
+            val ribbon = managerClubVisual(outcome.championClub)
+            check(containsInk(80, 26, 155, 48, BLACK or ribbon.ribbonBaseRgb) &&
+                containsInk(80, 26, 155, 48, BLACK or ribbon.ribbonStripeRgb)) {
+                "The independently drawn ribbon did not display both club colors"
             }
             val podium = outcome.acknowledge().continueToFinalMenu().champion.finalStandings().drop(1).take(2)
             assertCrests(podium.mapIndexed { index, row -> Crest(row.league.clubId, 18 + index * 322, 348, 44, 57) })
@@ -782,20 +774,9 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
     fun awayPlayoff() {
         val slot = 6
         check(careers.load(slot) == CareerArchiveLoad.Empty) { "Run the away playoff check with free slot $slot" }
-        val setup = (0..17).filterNot { it == 5 }.fold(opening.setup()) { registration, club ->
-            registration.enterName("AWAY TEST $club").selectClub(club)
-        }
-        var playoff = setup.continueCareer(6u) as CareerTurn.Hub
-        val edited = mutableSetOf<Int>()
-        while (!playoff.isPlayoff) {
-            val manager = playoff.manager.clubId
-            if (playoff.fixture.homeId == manager && edited.add(manager)) {
-                playoff = opening.career.adjustVenuePrice(playoff, PriceControl.ADVERTISING, Adjustment.INCREASE)
-            }
-            playoff = checkNotNull(nextHub(step(playoff))) { "The pinned season did not reach a managed playoff" }
-        }
+        val playoff = preparedPlayoff(418u, listOf(1, 0))
         val fixture = playoff.fixture
-        check(fixture.homeId == 5 && fixture.awayId == 0 && playoff.manager.clubId == 0 && !playoff.canPassToOpponent)
+        check(fixture.homeId == 3 && fixture.awayId == 1 && playoff.manager.clubId == 1 && !playoff.canPassToOpponent)
         val notice = step(playoff) as ManagerFlow.PlayoffNotice
         val teams = JSONObject(openingData).getJSONArray("teams")
         val home = (0 until teams.length()).asSequence().map(teams::getJSONObject)
@@ -817,8 +798,9 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             check(pixel(3, 13) == Color.BLACK) { "A single kickoff tap did not reach lineups for the away manager" }
             capture("away-playoff-lineups")
             continueFromLineups()
-            tap(320, if (notice.penalties == null) 274 else 290)
+            tap(320, 274)
             capture("away-playoff-report")
+            assertReportScore(notice.acknowledge().report.outcome.score)
             assertReportEconomics("Campo neutro", homeVenue.capacity, homeGate)
             assertCrests(listOf(Crest(fixture.homeId, 2, 141, 48, 65), Crest(fixture.awayId, 588, 141, 48, 65)))
             android.util.Log.i("ManagerTouchCheck", "Away-only playoff $fixture: capacity=${homeVenue.capacity}, $homeGate")
@@ -827,6 +809,22 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         } finally {
             Files.deleteIfExists(root.resolve("careers").resolve("career-$slot.pcc"))
         }
+    }
+
+    private fun preparedPlayoff(seed: UInt, clubs: List<Int>): CareerTurn.Hub {
+        val setup = clubs.fold(opening.setup()) { registration, club ->
+            registration.enterName("A1 $club").selectClub(club)
+        }
+        var turn = setup.continueCareer(seed) as CareerTurn.Hub
+        val edited = mutableSetOf<Int>()
+        while (!turn.isPlayoff) {
+            val manager = turn.manager.clubId
+            if (turn.fixture.homeId == manager && edited.add(manager)) {
+                turn = opening.career.adjustVenuePrice(turn, PriceControl.ADVERTISING, Adjustment.INCREASE)
+            }
+            turn = checkNotNull(nextHub(step(fitKeeper(turn)))) { "Seed $seed did not reach a managed playoff" }
+        }
+        return turn
     }
 
     fun notices() {
@@ -854,6 +852,183 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             Files.deleteIfExists(root.resolve("careers").resolve("career-7.pcc"))
         }
     }
+
+    fun newCareer(seed: Int, shared: Boolean) {
+        check((6..7).all { careers.load(it) == CareerArchiveLoad.Empty })
+        val registration = if (shared) listOf("A1 HOME" to 1, "A1 AWAY" to 0) else listOf("REF" to 1)
+        launch()
+        test.runOnMainSync { (view as ManagerGameView).nextCareerSeed = { seed.toUInt() } }
+        tap(320, 290)
+        var setup = opening.setup()
+        registration.forEachIndexed { index, (name, club) ->
+            tap(95, 68 + index * 17)
+            enterName(name)
+            tap(382 + club % 4 * 64, 73 + club / 4 * 77)
+            setup = setup.enterName(name).selectClub(club)
+        }
+        tap(581, 451)
+        val first = setup.continueCareer(seed.toUInt()) as CareerTurn.Hub
+        if (shared) try {
+            val menu = playCareer(first, stopAt = 36) as ManagerFlow.FinalMenu
+            finishCareer(menu, first.participants.size, expectPlayoff = true)
+        } finally {
+            deleteCareerSlot(6)
+            deleteCareerSlot(7)
+        } else {
+            val checkpoint = (playCareer(first, stopAt = 18) as ManagerFlow.Hub).turn
+            check(checkpoint.progress.completedMatchdays == 17)
+            saveCareer(6)
+            assertSavedCareer(checkpoint, 6)
+            capture("a1-matchday-18-before-restart")
+        }
+    }
+
+    fun resumeCareer() {
+        val saved = (careers.load(6) as CareerArchiveLoad.Loaded).hub
+        check(saved.manager.name == "REF" && saved.fixture.matchday == 18 && saved.progress.completedMatchdays == 17)
+        try {
+            launchArchive(6)
+            dismissArrival()
+            capture("a1-matchday-18-after-restart")
+            val menu = playCareer(saved, stopAt = 36) as ManagerFlow.FinalMenu
+            finishCareer(menu, saved.participants.size, expectPlayoff = false)
+        } finally {
+            deleteCareerSlot(6)
+            deleteCareerSlot(7)
+        }
+    }
+
+    private fun playCareer(start: CareerTurn.Hub, stopAt: Int): ManagerFlow.Arrival {
+        var turn = start
+        var verifiedHandoff = false
+        while (turn.fixture.matchday < stopAt) {
+            dismissArrival()
+            val fixture = turn.fixture
+            turn = fitKeeper(turn, touch = true)
+            val kickoff = opening.career.play(turn)
+            val play = if (kickoff is CareerPlay.ConfirmDefections) opening.career.confirmDefections(kickoff) else kickoff
+            startKickoff()
+            when (play) {
+                is CareerPlay.Handoff -> {
+                    check(pixel(3, 13) != BLACK) { "Avversario kicked off $fixture instead of handing it over" }
+                    if (!verifiedHandoff) {
+                        capture("a1-first-live-handoff")
+                        saveCareer(7)
+                        assertSavedCareer(play.hub, 7)
+                        verifiedHandoff = true
+                    }
+                    turn = play.hub
+                }
+                is CareerPlay.Report, is CareerPlay.PlayoffResult -> {
+                    check(pixel(3, 13) == BLACK) { "Gioca did not open the lineups for $fixture" }
+                    continueFromLineups()
+                    val arrival = when (play) {
+                        is CareerPlay.Report -> {
+                            assertReportScore(play.outcome.score)
+                            flow.continueAfter(play)
+                        }
+                        is CareerPlay.PlayoffResult -> {
+                            check(turn.progress.completedMatchdays == 34 && turn.progress.playedScores.size == 306)
+                            check(play.report.outcome.hasDecidingGoal()) {
+                                "The live playoff did not exercise the stock direct-result tiebreak"
+                            }
+                            capture("a1-live-playoff-winner")
+                            tap(320, 274)
+                            assertReportScore(play.report.outcome.score)
+                            capture("a1-live-playoff-report")
+                            flow.showPlayoffResult(play).acknowledge().continueToFinalMenu()
+                        }
+                        else -> error("Expected a match result")
+                    }
+                    android.util.Log.i("ManagerTouchCheck", "A1 live report: $fixture")
+                    tap(580, 455)
+                    if (arrival is ManagerFlow.FinalMenu) {
+                        check(turn.participants.size == 1 || verifiedHandoff) { "The shared career did not exercise a handoff" }
+                        return arrival
+                    }
+                    turn = checkNotNull(nextHub(arrival)) { "No Hub followed $fixture" }
+                }
+                else -> error("Unexpected kickoff result for $fixture: $play")
+            }
+        }
+        dismissArrival()
+        return flow.showHub(turn)
+    }
+
+    private fun fitKeeper(turn: CareerTurn.Hub, touch: Boolean = false): CareerTurn.Hub {
+        val roster = turn.squads.roster(turn.manager.clubId)
+        val starter = roster.single { it.position == 1 }
+        if (starter.absence == null) return turn
+        val replacement = checkNotNull(roster.filter { it.position > 11 && it.goalkeeper && it.absence == null }
+            .minByOrNull { it.position }) { "Both keepers unavailable on ${turn.fixture}" }
+        check((opening.career.play(turn) as? CareerPlay.Invalid)?.issue == FormationIssue.GOALKEEPER_UNAVAILABLE)
+        if (touch) {
+            tap(566, 449)
+            check(lineupNoticeShowing()) { "An unavailable goalkeeper did not block kickoff on ${turn.fixture}" }
+            assertRenderedText("Non puoi giocare senza lui. Controlla la tua formazione.",
+                Box(183, 236, 282, 14), 12, Face.COPY, LIME, background = PAPER, inkChannel = Color::blue)
+            tap(339, 144)
+            check(lineupNoticeShowing()) { "A touch outside the keeper notice reached the Hub" }
+            capture("a1-keeper-block")
+            tap(320, 277)
+            tap(339, 144)
+            tap(100, 94)
+            val slot = replacement.position
+            val scroll = (slot - 21).coerceAtLeast(0)
+            repeat(scroll) { tap(309, 449) }
+            tap(100, if (slot <= 16) 288 + (slot - 12) * 16 else 387 + (slot - 17 - scroll) * 16)
+            tap(579, 452)
+            android.util.Log.i("ManagerTouchCheck", "A1 keeper replaced before ${turn.fixture}")
+        }
+        return (opening.career.swapPositions(turn, starter.id, replacement.id) as CareerSwap.Accepted).hub
+    }
+
+    private fun finishCareer(menu: ManagerFlow.FinalMenu, managers: Int, expectPlayoff: Boolean) {
+        val champion = menu.champion
+        check(champion.regularSeason.completedMatchdays == 34 && champion.regularSeason.playedScores.size == 306)
+        check((champion.playoff != null) == expectPlayoff) { "The pinned career took a different route to the finale" }
+        capture("a1-finale-${if (expectPlayoff) "playoff" else "regular"}")
+        tap(87, 446)
+        check(pixel(74, 144) == BLACK) { "The completed career did not open final standings" }
+        capture("a1-final-standings-${if (expectPlayoff) "playoff" else "regular"}")
+        tap(579, 452)
+        tap(312, 446)
+        val expected = checkNotNull(nextHub(menu.startNextSeason()))
+        dismissArrival()
+        capture("a1-rollover-${if (expectPlayoff) "playoff" else "regular"}")
+        saveCareer(7)
+        assertSavedCareer(expected, 7)
+        check(expected.fixture.matchday == 1 && expected.participants.size == managers)
+        if (expected.canPassToOpponent) startKickoff()
+        startKickoff()
+        check(pixel(3, 13) == BLACK) { "Gioca did not open the new season's lineups" }
+        android.util.Log.i("ManagerTouchCheck",
+            "A1 new season after 34 matchdays and 306 results; champion=${champion.clubId}, playoff=${champion.playoff?.outcome?.score}")
+    }
+
+    private fun assertSavedCareer(expected: CareerTurn.Hub, slot: Int) {
+        val entry = careers.entries()[slot] as CareerArchiveEntry.Saved
+        val saved = (careers.load(slot) as CareerArchiveLoad.Loaded).hub
+        check(entry.manager == expected.manager && entry.matchday == expected.fixture.matchday &&
+            saved.fixture == expected.fixture && saved.progress.playedScores == expected.progress.playedScores &&
+            saved.participants == expected.participants &&
+            saved.squads.roster(expected.manager.clubId) == expected.squads.roster(expected.manager.clubId)) {
+            "The live archive does not match the expected career at ${expected.fixture}"
+        }
+    }
+
+    private fun assertReportScore(score: Score) {
+        check(pixel(3, 13) == FIELD_GREEN) { "The match report did not open" }
+        listOf(score.home to 272, score.away to 327).forEach { (goals, x) ->
+            assertRenderedText(goals.toString(), Box(x, 144, 41, 31), 20, Face.SCORE, WHITE, Align.CENTER,
+                crop = Box(x + 2, 147, 37, 26), background = BLACK, stippleColor = 0xFFEF0000.toInt(),
+                shadow = BLACK, inkChannel = Color::green)
+        }
+    }
+
+    private fun MatchOutcome.hasDecidingGoal(): Boolean =
+        score.home == score.away + 1 && goals.count { it.side == Side.HOME } == score.away &&
+            goals.count { it.side == Side.AWAY } == score.away
 
     private fun launchArchive(slot: Int) {
         launch()
