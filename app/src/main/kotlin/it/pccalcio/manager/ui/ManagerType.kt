@@ -9,7 +9,7 @@ internal enum class Face(val path: String, val axes: String? = null) {
     HEADING("goldman/Goldman-Regular.ttf"),
     TILE("exo2/Exo2[wght].ttf", "'wght' 500"),
     POSITION("rubik/Rubik[wght].ttf", "'wght' 400"),
-    ROLE("rubik/Rubik[wght].ttf", "'wght' 600"),
+    ROLE("rubik/Rubik[wght].ttf", "'wght' 700"),
     MATCHDAY("orbitron/Orbitron[wght].ttf", "'wght' 900"),
     TURN("barlowcondensed/BarlowCondensed-Black.ttf"),
     WORDMARK("barlowcondensed/BarlowCondensed-BlackItalic.ttf"),

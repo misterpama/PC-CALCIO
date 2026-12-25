@@ -183,9 +183,13 @@ internal class HubPage(private val hub: ManagerFlow.Hub) : ManagerPage {
 
     private fun RetroCanvas.scoreboardIllustration(box: Box, game: ManagerGameView) {
         drawable(game.illustration(R.drawable.manager_results_scoreboard), box)
-        val label = Box(box.x + 14, box.y + 12, box.w - 28, 9)
-        text("RISULTATO", label, 8, 0xFFCBE6F5.toInt(), Align.CENTER, face = Face.HEADING, scaleX = 1.13f)
-        text("2  :  1", label.copy(y = label.y + 8), 9, 0xFFFFDF8B.toInt(), Align.CENTER, face = Face.SCORE)
+        val width = (box.w - 22) / 2
+        val home = Box(box.x + 11, box.y + 11, width, 9)
+        val away = home.copy(x = home.right)
+        for ((label, score, cell) in listOf(Triple("CASA", "0", home), Triple("OSPITI", "2", away))) {
+            text(label, cell, 8, PALE, Align.CENTER, face = Face.TILE)
+            text(score, cell.copy(y = cell.y + 8), 11, WHITE, Align.CENTER, face = Face.SCORE)
+        }
     }
 
     private fun RetroCanvas.hubPanel(box: Box, title: String, vararg columns: Int) {
@@ -437,12 +441,12 @@ private fun RetroCanvas.archiveConfirmation(saving: Boolean, copy: String, no: (
     shade(Box(192, 132, 257, 17), BLACK)
     modal(box, "PC Calcio - ${if (saving) "Memorizzazione" else "Caricamento"} Campionato")
     text(copy, Box(197, 224, 246, 22), 13, RED, Align.CENTER)
-    button(Box(if (saving) 203 else 211, 260, 58, 20), "No", click = no)
-    button(Box(if (saving) 379 else 371, 260, 58, 20), "Si", click = yes)
+    button(Box(if (saving) 203 else 211, 260, 58, 20), "No", accentInitial = true, click = no)
+    button(Box(if (saving) 379 else 371, 260, 58, 20), "S\u00ec", accentInitial = true, click = yes)
 }
 
 private fun RetroCanvas.archiveAcknowledgement(acknowledge: () -> Unit) {
-    modal(Box(176, 190, 288, 99), "PC Calcio - Caricamento Campionato")
+    modal(Box(176, 190, 288, 99), "PC Calcio - CARICAMENTO CAMPIONATO")
     text("Campionato caricato, premi 'Ok' per continuare", Box(184, 225, 272, 21), 13, BLACK, Align.CENTER)
-    button(Box(299, 260, 42, 20), "Ok", click = acknowledge)
+    button(Box(299, 260, 42, 20), "Ok", accentInitial = true, click = acknowledge)
 }

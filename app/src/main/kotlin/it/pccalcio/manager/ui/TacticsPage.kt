@@ -99,14 +99,8 @@ internal class TacticsPage(
         val focus = editor.training
         bevel(art.box("training"), WHITE)
         val ball = game.illustration(R.drawable.manager_training_ball)
-        fill(Box(9, 355, 35, 34), SKY)
-        polygon(FIELD_GREEN, 9 to 374, 44 to 368, 43 to 389, 9 to 389)
-        oval(Box(11, 360, 22, 20), DARK_GREEN)
-        drawable(ball, Box(10, 356, 21, 21))
-        oval(Box(24, 378, 19, 8), 0xFF56751A.toInt())
-        polygon(0xFFF8F2DE.toInt(), 34 to 357, 43 to 381, 25 to 381, outline = SHADOW)
-        polygon(RED, 31 to 366, 37 to 365, 38 to 369, 30 to 370)
-        polygon(RED, 28 to 374, 40 to 372, 41 to 376, 27 to 377)
+        drawable(game.illustration(R.drawable.manager_training_scene), Box(9, 355, 35, 34))
+        drawable(ball, Box(16, 358, 18, 18))
         checker(Box(45, 355, 251, 17), BLUE, 0xFF0000FF.toInt())
         text("Allenamento specifico", Box(45, 355, 251, 16), 13, align = Align.CENTER, bold = true, shadow = BLUE)
         frame(Box(45, 373, 252, 17), BLUE)
@@ -124,7 +118,7 @@ internal class TacticsPage(
             val label = Box(column.x, 451, column.width, 16)
             fill(label, SKY)
             if (column.area == TrainingArea.MIDFIELD) shade(label, BLUE)
-            text(column.label, label, 12, align = Align.CENTER, face = Face.ROLE, shadow = BLUE)
+            text(column.label, label, 12, align = Align.CENTER, face = Face.ROLE, shadow = BLACK)
             val meter = Box(column.meterX, 397, 17, 52)
             frame(meter, BLUE)
             val height = 23 + column.value - 25
@@ -204,7 +198,7 @@ internal class TacticsPage(
             when (game.tacticsArchive.save(session.draftForArchive(), overwrite)) {
                 is TacticArchiveWrite.Saved -> message(game, "La tattica $name \u00e8 stata memorizzata.", name)
                 is TacticArchiveWrite.ConfirmOverwrite -> game.show(OverlayPage(this) { ui, _ ->
-                    ui.modal(Box(208, 148, 224, 184), "MEMORIZZAZIONE TATTICA")
+                    ui.modal(Box(208, 148, 224, 184), "MEMORIZZAZIONE TATTICA", titleScale = 1.12f)
                     ui.text("ATTENZIONE! La tattica", Box(238, 186, 181, 16), 11, BLACK, face = Face.POSITION,
                         emphasis = 0..10)
                     ui.text(name, Box(238, 200, 181, 16), 11, DARK_GREEN, face = Face.POSITION, ellipsize = true)
@@ -254,7 +248,7 @@ internal class TacticsPage(
             bevel(dialog)
             val title = Box(144, 92, 355, 22)
             checker(title, BLACK, SKY)
-            text("CARICAMENTO TATTICA", title, 16, align = Align.CENTER, face = Face.HEADING, shadow = BLACK)
+            text("CARICAMENTO TATTICA", title, 20, align = Align.CENTER, face = Face.LABEL, shadow = BLACK, scaleX = 1.12f)
             frame(Box(148, 121, 344, 216), SHADOW)
             for ((label, box) in listOf("NOME" to Box(171, 125, 153, 17), "GIOCATORE" to Box(355, 125, 97, 17))) {
                 fill(box.copy(x = box.x + 2, y = box.y + 2), BLACK)

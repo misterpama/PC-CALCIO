@@ -563,9 +563,12 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(579, 452)
             tap(312, 446)
             dismissArrival()
+            capture("rollover")
             saveCareer(slot)
             val rollover = (careers.load(slot) as CareerArchiveLoad.Loaded).hub
             check(rollover.fixture.matchday == 1 && rollover.participants == turn.participants)
+            startKickoff()
+            check(pixel(3, 13) == BLACK) { "Gioca did not open the lineups after single-manager rollover" }
         } finally {
             deleteCareerSlot(slot)
         }
@@ -744,12 +747,24 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(579, 452)
             tap(312, 446)
             dismissArrival()
-            capture("rollover")
+            capture("rollover-shared")
             saveCareer(9)
             val restarted = (careers.load(9) as CareerArchiveLoad.Loaded).hub
             check(restarted.fixture.matchday == 1 && restarted.participants == kickoff.participants) {
                 "Next season did not retain the managers on the opening matchday"
             }
+            check(restarted.manager.clubId == restarted.fixture.awayId && restarted.canPassToOpponent)
+            startKickoff()
+            capture("rollover-shared-home")
+            saveCareer(9)
+            val saved = careers.entries()[9] as CareerArchiveEntry.Saved
+            val home = (careers.load(9) as CareerArchiveLoad.Loaded).hub
+            check(home.fixture == restarted.fixture && saved.manager.clubId == restarted.fixture.homeId &&
+                home.progress.playedScores == restarted.progress.playedScores) {
+                "Avversario did not hand the unplayed opening fixture to the home manager after rollover"
+            }
+            startKickoff()
+            check(pixel(3, 13) == BLACK) { "Gioca did not open the lineups after the rollover handoff" }
         } finally {
             (8..9).forEach { Files.deleteIfExists(root.resolve("careers").resolve("career-$it.pcc")) }
         }

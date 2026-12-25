@@ -264,13 +264,14 @@ internal class RetroCanvas(
         text(title, bar, 17, align = Align.CENTER, face = Face.HEADING, shadow = BLACK)
     }
 
-    fun modal(b: Box, title: String) {
+    fun modal(b: Box, title: String, titleScale: Float = 1.06f) {
         targets.clear()
         bevel(b)
         val bar = Box(b.x + 7, b.y + 6, b.w - 14, 17)
         frame(bar, SHADOW, WHITE)
         shade(bar, BLACK)
-        text(title, bar, 12, align = Align.CENTER, bold = true, shadow = BLACK)
+        text(title, bar.copy(y = bar.y + 2, h = bar.h - 2), 13, align = Align.CENTER, bold = true,
+            shadow = BLACK, scaleX = titleScale, ellipsize = true)
     }
 
 }
