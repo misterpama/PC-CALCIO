@@ -1,0 +1,163 @@
+{
+  "viewport": [
+    640,
+    480
+  ],
+  "rectangles": {},
+  "textSamples": [
+    {
+      "screen": "tattiche",
+      "font": "font.display.compact",
+      "text": "TATTICHE",
+      "inkBounds": [
+        418,
+        69,
+        112,
+        12
+      ]
+    },
+    {
+      "screen": "tattiche",
+      "font": "font.manager.general",
+      "text": "JUVENTUS",
+      "inkBounds": [
+        443,
+        121,
+        58,
+        9
+      ]
+    },
+    {
+      "screen": "tattiche",
+      "font": "font.manager.general",
+      "text": "GIOCATORE",
+      "inkBounds": [
+        56,
+        147,
+        67,
+        9
+      ]
+    },
+    {
+      "screen": "tattiche",
+      "font": "font.manager.general",
+      "text": "Peruzzi",
+      "inkBounds": [
+        41,
+        166,
+        38,
+        9
+      ]
+    },
+    {
+      "screen": "tattiche",
+      "font": "font.manager.general",
+      "text": "DIFENSORE",
+      "inkBounds": [
+        25,
+        454,
+        61,
+        9
+      ]
+    },
+    {
+      "screen": "tattiche",
+      "font": "font.manager.name",
+      "text": "REF",
+      "inkBounds": [
+        118,
+        68,
+        25,
+        14
+      ]
+    },
+    {
+      "screen": "tattiche",
+      "font": "font.display.number",
+      "text": "79",
+      "inkBounds": [
+        136,
+        116,
+        15,
+        9
+      ]
+    },
+    {
+      "screen": "hub",
+      "font": "font.display.compact",
+      "text": "ALLENATORE",
+      "inkBounds": [
+        368,
+        80,
+        157,
+        12
+      ]
+    },
+    {
+      "screen": "classifica",
+      "font": "font.display.compact",
+      "text": "CLASSIFICA GENERALE",
+      "inkBounds": [
+        61,
+        77,
+        272,
+        12
+      ]
+    },
+    {
+      "screen": "classifica",
+      "font": "font.manager.general",
+      "text": "SQUADRA",
+      "inkBounds": [
+        154,
+        129,
+        57,
+        9
+      ]
+    },
+    {
+      "screen": "risultati",
+      "font": "font.display.compact",
+      "text": "PARTITE DELLA GIORNATA",
+      "inkBounds": [
+        89,
+        164,
+        309,
+        12
+      ]
+    },
+    {
+      "screen": "comprare",
+      "font": "font.display.compact",
+      "text": "ACQUISTO GIOCATORE",
+      "inkBounds": [
+        42,
+        72,
+        254,
+        13
+      ]
+    },
+    {
+      "screen": "cassa",
+      "font": "font.display.compact",
+      "text": "RESOCONTO DI CASSA SETTIMANALE",
+      "inkBounds": [
+        107,
+        63,
+        432,
+        12
+      ]
+    },
+    {
+      "screen": "decisioni",
+      "font": "font.display.compact",
+      "text": "DECISIONI ECONOMICHE",
+      "inkBounds": [
+        182,
+        63,
+        269,
+        12
+      ]
+    }
+  ]
+}

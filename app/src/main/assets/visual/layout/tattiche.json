@@ -1,0 +1,644 @@
+{
+  "viewport": [
+    640,
+    480
+  ],
+  "coordinateConvention": "Logical [x,y,width,height]. Hitboxes are separate from observed visual bounds.",
+  "rectangles": {
+    "competitionBanner": [
+      0,
+      10,
+      639,
+      33
+    ],
+    "managerCard": [
+      23,
+      65,
+      268,
+      68
+    ],
+    "roster": [
+      8,
+      141,
+      291,
+      200
+    ],
+    "training": [
+      6,
+      352,
+      294,
+      117
+    ],
+    "trainingMeter": [
+      35,
+      392,
+      259,
+      59
+    ],
+    "trainingDefenseIncrease": [
+      62,
+      398,
+      19,
+      19
+    ],
+    "trainingDefenseDecrease": [
+      62,
+      425,
+      19,
+      19
+    ],
+    "trainingMidfieldIncrease": [
+      158,
+      398,
+      19,
+      19
+    ],
+    "trainingMidfieldDecrease": [
+      158,
+      425,
+      19,
+      19
+    ],
+    "trainingAttackIncrease": [
+      248,
+      398,
+      19,
+      19
+    ],
+    "trainingAttackDecrease": [
+      248,
+      425,
+      19,
+      19
+    ],
+    "tacticsPanel": [
+      311,
+      61,
+      323,
+      327
+    ],
+    "tacticsHeading": [
+      311,
+      61,
+      323,
+      28
+    ],
+    "preset343": [
+      320,
+      94,
+      42,
+      18
+    ],
+    "preset352": [
+      372,
+      94,
+      42,
+      18
+    ],
+    "preset433": [
+      424,
+      94,
+      42,
+      18
+    ],
+    "preset442": [
+      476,
+      94,
+      42,
+      18
+    ],
+    "preset532": [
+      528,
+      94,
+      42,
+      18
+    ],
+    "preset541": [
+      580,
+      94,
+      42,
+      18
+    ],
+    "tacticTitle": [
+      324,
+      116,
+      296,
+      19
+    ],
+    "pitch": [
+      321,
+      150,
+      302,
+      182
+    ],
+    "defensePosition": [
+      317,
+      352,
+      86,
+      27
+    ],
+    "attackPosition": [
+      407,
+      352,
+      88,
+      27
+    ],
+    "cancel": [
+      504,
+      352,
+      60,
+      27
+    ],
+    "finish": [
+      569,
+      352,
+      60,
+      27
+    ],
+    "saveTactic": [
+      336,
+      393,
+      107,
+      27
+    ],
+    "loadTactic": [
+      483,
+      393,
+      107,
+      27
+    ],
+    "return": [
+      547,
+      438,
+      73,
+      28
+    ]
+  },
+  "hitboxes": {
+    "trainingDefenseIncrease": [
+      62,
+      398,
+      19,
+      18
+    ],
+    "trainingDefenseDecrease": [
+      62,
+      425,
+      19,
+      18
+    ],
+    "trainingMidfieldIncrease": [
+      158,
+      398,
+      19,
+      18
+    ],
+    "trainingMidfieldDecrease": [
+      158,
+      425,
+      19,
+      18
+    ],
+    "trainingAttackIncrease": [
+      248,
+      398,
+      19,
+      18
+    ],
+    "trainingAttackDecrease": [
+      248,
+      425,
+      19,
+      18
+    ],
+    "cancel": [
+      504,
+      352,
+      60,
+      26
+    ],
+    "finish": [
+      569,
+      352,
+      60,
+      26
+    ],
+    "saveTactic": [
+      336,
+      393,
+      105,
+      26
+    ],
+    "loadTactic": [
+      483,
+      393,
+      105,
+      26
+    ],
+    "return": [
+      547,
+      438,
+      72,
+      28
+    ]
+  },
+  "pitchGrid": {
+    "columns": 15,
+    "rows": 9,
+    "firstCenter": [
+      332,
+      160
+    ],
+    "lastCenter": [
+      612,
+      320
+    ],
+    "step": [
+      20,
+      20
+    ],
+    "firstTileOrigin": [
+      322,
+      151
+    ]
+  },
+  "editZone": {
+    "handleSize": [
+      10,
+      10
+    ],
+    "handlePlacement": "Immediately outside each corner of the highlighted tile rectangle.",
+    "handleOrientation": "White diagonal on blue; the top-left diagonal rises to the right. Mirror it across each axis for the other corners.",
+    "referenceCaptures": [
+      "defense-mode-calibrated.png",
+      "attack-editor.png"
+    ]
+  },
+  "controlVisuals": {
+    "presets": [
+      "3-4-3",
+      "3-5-2",
+      "4-3-3",
+      "4-4-2",
+      "5-3-2",
+      "5-4-1"
+    ],
+    "positionModes": [
+      {
+        "frame": "defensePosition",
+        "sprite": "tattiche.mode.defense.icon",
+        "origin": [
+          322,
+          357
+        ],
+        "phase": "DIFESA"
+      },
+      {
+        "frame": "attackPosition",
+        "sprite": "tattiche.mode.attack.icon",
+        "origin": [
+          413,
+          356
+        ],
+        "phase": "ATTACCO"
+      }
+    ],
+    "commands": [
+      {
+        "frame": "cancel",
+        "sprite": "tattiche.control.902.primary",
+        "caption": "Annulla",
+        "inkBounds": [
+          512,
+          361,
+          45,
+          9
+        ]
+      },
+      {
+        "frame": "finish",
+        "sprite": "tattiche.control.902.primary",
+        "caption": "Termina",
+        "inkBounds": [
+          578,
+          361,
+          44,
+          9
+        ]
+      },
+      {
+        "frame": "saveTactic",
+        "sprite": "tattiche.save.primary",
+        "caption": "Memorizza",
+        "inkBounds": [
+          371,
+          402,
+          59,
+          10
+        ]
+      },
+      {
+        "frame": "loadTactic",
+        "sprite": "tattiche.load.primary",
+        "caption": "Carica",
+        "inkBounds": [
+          528,
+          402,
+          34,
+          10
+        ]
+      },
+      {
+        "frame": "return",
+        "sprite": "tattiche.control.900.primary",
+        "caption": "Ritorna",
+        "inkBounds": [
+          572,
+          446,
+          39,
+          9
+        ]
+      }
+    ],
+    "observedStates": {
+      "idle": {
+        "referenceCapture": "tattiche-original.png",
+        "disabled": [
+          "finish"
+        ]
+      },
+      "positionEditor": {
+        "referenceCapture": "attack-editor.png",
+        "disabled": []
+      }
+    }
+  },
+  "palette": {
+    "workspace": "#a2a2a2",
+    "panel": "#717171",
+    "paper": "#ffffff",
+    "ink": "#000000",
+    "blue": "#00457d",
+    "rosterLight": "#aebed3",
+    "rosterBlue": "#6996be",
+    "pitchLight": "#188614",
+    "pitchDark": "#186914",
+    "pitchSelectionLight": "#a2d324",
+    "pitchSelectionDark": "#86aa1c",
+    "highlight": "#ffe320"
+  },
+  "pitchTiles": [
+    {
+      "id": "tattiche.pitch.tile.00.normal",
+      "column": 0,
+      "row": 0,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.01.normal",
+      "column": 14,
+      "row": 0,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.02.normal",
+      "column": 2,
+      "row": 3,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.10.normal",
+      "column": 6,
+      "row": 3,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.11.normal",
+      "column": 7,
+      "row": 3,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.12.normal",
+      "column": 8,
+      "row": 3,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.06.normal",
+      "column": 12,
+      "row": 3,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.03.normal",
+      "column": 1,
+      "row": 4,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.04.normal",
+      "column": 2,
+      "row": 4,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.13.normal",
+      "column": 6,
+      "row": 4,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.14.normal",
+      "column": 7,
+      "row": 4,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.15.normal",
+      "column": 8,
+      "row": 4,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.07.normal",
+      "column": 12,
+      "row": 4,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.08.normal",
+      "column": 13,
+      "row": 4,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.05.normal",
+      "column": 2,
+      "row": 5,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.16.normal",
+      "column": 6,
+      "row": 5,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.17.normal",
+      "column": 7,
+      "row": 5,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.18.normal",
+      "column": 8,
+      "row": 5,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.09.normal",
+      "column": 12,
+      "row": 5,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.19.normal",
+      "column": 0,
+      "row": 8,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.20.normal",
+      "column": 14,
+      "row": 8,
+      "selected": false
+    },
+    {
+      "id": "tattiche.pitch.tile.00.selection",
+      "column": 0,
+      "row": 0,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.01.selection",
+      "column": 14,
+      "row": 0,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.02.selection",
+      "column": 2,
+      "row": 3,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.10.selection",
+      "column": 6,
+      "row": 3,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.11.selection",
+      "column": 7,
+      "row": 3,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.12.selection",
+      "column": 8,
+      "row": 3,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.06.selection",
+      "column": 12,
+      "row": 3,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.03.selection",
+      "column": 1,
+      "row": 4,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.04.selection",
+      "column": 2,
+      "row": 4,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.13.selection",
+      "column": 6,
+      "row": 4,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.14.selection",
+      "column": 7,
+      "row": 4,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.15.selection",
+      "column": 8,
+      "row": 4,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.07.selection",
+      "column": 12,
+      "row": 4,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.08.selection",
+      "column": 13,
+      "row": 4,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.05.selection",
+      "column": 2,
+      "row": 5,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.16.selection",
+      "column": 6,
+      "row": 5,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.17.selection",
+      "column": 7,
+      "row": 5,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.18.selection",
+      "column": 8,
+      "row": 5,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.09.selection",
+      "column": 12,
+      "row": 5,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.19.selection",
+      "column": 0,
+      "row": 8,
+      "selected": true
+    },
+    {
+      "id": "tattiche.pitch.tile.20.selection",
+      "column": 14,
+      "row": 8,
+      "selected": true
+    }
+  ]
+}

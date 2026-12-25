@@ -29,7 +29,18 @@ Build the release APK:
 - Transfer market, prices, cash, credit, news, injuries, and suspensions
 - Direct-result simulation, playoff resolution, and next-season continuation
 - Local career save/load
-- Original decoded team crests
+- Supplied club crests loaded by logical asset ID
+
+The [Manager visual manifest](app/src/main/assets/visual/manifest.json) records
+original resource metadata beside the replacements. The visual asset generator
+validates the supplied crests without rewriting them. Unmapped records are not
+runtime assets. The existing Android UI is not a verified visual match.
+
+The [Manager visual specification](docs/manager-visual-spec.json) pins the
+independent art inputs used by `tools\preview_manager_v1_review.py`. The offline
+proof uses higher-density Hub illustrations and bonus portrait art, plus the
+revised vector TV camera and market safe. These revisions are not in the APK;
+the manifest still describes the packaged draft artwork separately.
 
 ## Scope
 

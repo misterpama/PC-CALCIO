@@ -1,0 +1,118 @@
+{
+  "viewport": [
+    640,
+    480
+  ],
+  "rectangles": {
+    "hub.tile.classifica": [
+      21,
+      162,
+      91,
+      68
+    ],
+    "hub.tile.risultati": [
+      138,
+      162,
+      84,
+      68
+    ],
+    "hub.tile.formazione": [
+      296,
+      127,
+      84,
+      63
+    ],
+    "hub.tile.tattiche": [
+      402,
+      127,
+      84,
+      63
+    ],
+    "hub.tile.avversari": [
+      503,
+      127,
+      84,
+      63
+    ],
+    "hub.tile.comprare": [
+      46,
+      309,
+      84,
+      63
+    ],
+    "hub.tile.vendere": [
+      174,
+      309,
+      84,
+      63
+    ],
+    "hub.tile.cassa": [
+      369,
+      309,
+      84,
+      63
+    ],
+    "hub.tile.decisioni": [
+      497,
+      309,
+      84,
+      63
+    ]
+  },
+  "hitboxes": {
+    "hub.tile.classifica": [
+      21,
+      162,
+      91,
+      68
+    ],
+    "hub.tile.risultati": [
+      138,
+      162,
+      84,
+      68
+    ],
+    "hub.tile.formazione": [
+      296,
+      127,
+      84,
+      63
+    ],
+    "hub.tile.tattiche": [
+      402,
+      127,
+      84,
+      63
+    ],
+    "hub.tile.avversari": [
+      503,
+      127,
+      84,
+      63
+    ],
+    "hub.tile.comprare": [
+      46,
+      309,
+      84,
+      63
+    ],
+    "hub.tile.vendere": [
+      174,
+      309,
+      84,
+      63
+    ],
+    "hub.tile.cassa": [
+      369,
+      309,
+      84,
+      63
+    ],
+    "hub.tile.decisioni": [
+      497,
+      309,
+      84,
+      63
+    ]
+  }
+}

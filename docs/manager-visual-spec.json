@@ -1,0 +1,789 @@
+{
+  "hubArtworkReview": {
+    "classifica": "Reference: a close, angled view of a standings sheet. Draft: a flat, frontal grid.",
+    "risultati": "Reference: an electronic scoreboard in a stadium. Draft: a score inset into a flat grid.",
+    "formazione": "Reference: a team photograph on the field. Draft: a pitch diagram with dots.",
+    "tattiche": "Reference: a perspective view of the pitch with tactical arrows and markers. Draft: a flat pitch diagram.",
+    "avversari": "Reference: a perspective pitch divided into green and grey areas, with distinct colored positions. Draft: a flat pitch with two colors of dots.",
+    "comprare": "Reference: monochrome portrait and safe, separated by a bright arrow. Draft: an arrow on a flat panel with neither subject.",
+    "vendere": "Reference: safe and monochrome portrait, with the opposite visual direction to Comprare. Draft: the same flat panel with a reversed arrow.",
+    "cassa": "Reference: a safe over a banknote collage. Draft: a circular dial without the banknotes or the reference framing.",
+    "decisioni": "Reference: people seated at a meeting table. Draft: a bar chart."
+  },
+  "approvedPreviewArtwork": {
+    "hubAtlas": {
+      "filename": "image-246a13c54908a97d.png",
+      "sha256": "a70e3204dfd6403c6424854f099b8dcd531a0d45c042be4be324c293b4ebb0f8"
+    },
+    "bonusPortraitSource": {
+      "filename": "image-53d998f5362a77fd.png",
+      "sha256": "44df2014f93fd7a397f8f72a396d1fcaa493403209a5c848d2b209ba8de748eb"
+    },
+    "bitmapPixelsPerLogicalPixel": 2,
+    "hubTiles": ["classifica", "risultati", "formazione", "tattiche", "avversari",
+                 "comprare", "vendere", "cassa", "decisioni"],
+    "placements": {
+      "arrival.television.banner": ["arrival.television"],
+      "market.funds.safe": ["comprare", "vendere"],
+      "decisioni.bonus-portrait": ["decisioni"]
+    }
+  },
+  "gfxBindings": {
+    "0x40138": {
+      "id": "control.arrow.up.normal",
+      "screens": ["tattiche"],
+      "evidence": "PCMANAG.DAT 0x31314, 0x31344 and 0x31374: all three training increase controls.",
+      "design": "up",
+      "differences": "Independent beveled up arrow."
+    },
+    "0x40225": {
+      "id": "control.arrow.up.alternate",
+      "screens": ["tattiche"],
+      "evidence": "PCMANAG.DAT 0x31314, 0x31344 and 0x31374: alternate training increase sprites.",
+      "design": "up",
+      "differences": "Independent beveled up arrow; control renders the alternate state."
+    },
+    "0x40312": {
+      "id": "control.arrow.down.normal",
+      "screens": ["tattiche"],
+      "evidence": "PCMANAG.DAT 0x3132c, 0x3135c and 0x3138c: all three training decrease controls.",
+      "design": "down",
+      "differences": "Independent beveled down arrow."
+    },
+    "0x403ff": {
+      "id": "control.arrow.down.alternate",
+      "screens": ["tattiche"],
+      "evidence": "PCMANAG.DAT 0x3132c, 0x3135c and 0x3138c: alternate training decrease sprites.",
+      "design": "down",
+      "differences": "Independent beveled down arrow; control renders the alternate state."
+    },
+    "0x638a4": {
+      "id": "tattiche.mode.defense.icon",
+      "screens": ["tattiche"],
+      "evidence": "PCMANAG.DAT 0x3141c, image origin (322,357).",
+      "design": "position",
+      "differences": "Independent white circular position symbol."
+    },
+    "0x63985": {
+      "id": "tattiche.mode.attack.icon",
+      "screens": ["tattiche"],
+      "evidence": "PCMANAG.DAT 0x31424, image origin (413,356).",
+      "design": "direction",
+      "differences": "Independent white direction symbol."
+    },
+    "0x63a72": {
+      "id": "tattiche.training.icon",
+      "screens": ["tattiche"],
+      "evidence": "PCMANAG.DAT 0x3142c, image origin (9,355).",
+      "design": "ball",
+      "differences": "Independent geometric football symbol, without original decoration."
+    },
+    "0x7705d": {
+      "id": "tattiche.control.900.primary",
+      "screens": ["tattiche", "formazione", "avversari", "classifica", "risultati", "comprare", "vendere"],
+      "evidence": "PCMANAG.DAT file offset 0x3110c: button table passed to the control loader at 0xfcee.",
+      "design": "tactics-button:return",
+      "differences": "Independent gray bevel with a left arrow on a green accent; label rendered separately."
+    },
+    "0x77516": {
+      "id": "tattiche.control.900.alternate",
+      "screens": ["tattiche", "formazione", "avversari", "classifica", "risultati", "comprare", "vendere"],
+      "evidence": "PCMANAG.DAT file offset 0x3110c: alternate sprite for control 900.",
+      "design": "button",
+      "differences": "Independent bevel only; render labels and icons as separate elements."
+    },
+    "0x7af39": {
+      "id": "tattiche.control.918.primary",
+      "screens": ["tattiche"],
+      "evidence": "PCMANAG.DAT file offset 0x31124: control 918 primary sprite.",
+      "design": "button",
+      "differences": "Independent bevel only; render labels and icons as separate elements."
+    },
+    "0x7b46a": {
+      "id": "tattiche.control.918.alternate",
+      "screens": ["tattiche"],
+      "evidence": "PCMANAG.DAT file offset 0x31124: control 918 alternate sprite.",
+      "design": "button",
+      "differences": "Independent bevel only; render labels and icons as separate elements."
+    },
+    "0x79985": {
+      "id": "tattiche.control.901.primary",
+      "screens": ["tattiche"],
+      "evidence": "PCMANAG.DAT file offset 0x3113c: control 901 primary sprite.",
+      "design": "button",
+      "differences": "Independent bevel only; render labels and icons as separate elements."
+    },
+    "0x79eb6": {
+      "id": "tattiche.control.901.alternate",
+      "screens": ["tattiche"],
+      "evidence": "PCMANAG.DAT file offset 0x3113c: control 901 alternate sprite.",
+      "design": "button",
+      "differences": "Independent bevel only; render labels and icons as separate elements."
+    },
+    "0x79273": {
+      "id": "tattiche.control.902.primary",
+      "screens": ["tattiche"],
+      "evidence": "PCMANAG.DAT file offset 0x31154: fallback control 902 installed at 0xffa0.",
+      "design": "tactics-button",
+      "differences": "Independent blue-gray face; editor applies live label and observed disabled stipple separately."
+    },
+    "0x795fc": {
+      "id": "tattiche.control.902.alternate",
+      "screens": ["tattiche"],
+      "evidence": "PCMANAG.DAT file offset 0x31154: alternate sprite for control 902.",
+      "design": "button",
+      "differences": "Independent bevel only; render labels and icons as separate elements."
+    },
+    "0x779cf": {
+      "id": "tattiche.save.primary",
+      "screens": ["tattiche"],
+      "evidence": "Memorizza control 904 at PCMANAG.DAT 0x313ec.",
+      "design": "tactics-button:archive",
+      "differences": "Independent blue-gray bevel and tilted floppy disk; caption rendered separately."
+    },
+    "0x77ff8": {
+      "id": "tattiche.save.alternate",
+      "screens": ["tattiche"],
+      "evidence": "Alternate Memorizza control 904 at PCMANAG.DAT 0x313ec.",
+      "design": "button",
+      "differences": "Independent bevel; caption and icon are separate."
+    },
+    "0x78621": {
+      "id": "tattiche.load.primary",
+      "screens": ["tattiche"],
+      "evidence": "Carica control 905 at PCMANAG.DAT 0x31404.",
+      "design": "tactics-button:archive",
+      "differences": "Independent blue-gray bevel and tilted floppy disk; caption rendered separately."
+    },
+    "0x78c4a": {
+      "id": "tattiche.load.alternate",
+      "screens": ["tattiche"],
+      "evidence": "Alternate Carica control 905 at PCMANAG.DAT 0x31404.",
+      "design": "button",
+      "differences": "Independent bevel; caption and icon are separate."
+    }
+  },
+  "fontProfiles": [
+    {
+      "id": "font.display.compact",
+      "file": "GFX00.DAT",
+      "offset": "0x4f8a2",
+      "glyphStart": "0x4fa7e",
+      "glyphCount": 38,
+      "family": "sans-serif",
+      "weight": 900,
+      "spaceAdvance": 7,
+      "screens": ["tattiche", "hub", "classifica", "risultati", "comprare", "cassa", "decisioni"],
+      "differences": "Android platform letterforms with original numeric metrics. TATTICHE is 112 x 12 stock versus 113 x 12 predicted by the original glyph boxes."
+    },
+    {
+      "id": "font.manager.general",
+      "file": "PCMANAG.DAT",
+      "offset": "0x354ee",
+      "glyphStart": "0x354ee",
+      "glyphCount": 113,
+      "family": "sans-serif",
+      "weight": 700,
+      "spaceAdvance": 4,
+      "screens": ["tattiche", "classifica"],
+      "differences": "Android platform letterforms with original numeric metrics. Stock JUVENTUS, GIOCATORE, Peruzzi and DIFENSORE match the original metric boxes."
+    },
+    {
+      "id": "font.manager.name",
+      "file": "PCMANAG.DAT",
+      "offset": "0x36a08",
+      "glyphStart": "0x36bd4",
+      "glyphCount": 47,
+      "family": "sans-serif",
+      "weight": 900,
+      "spaceAdvance": 4,
+      "screens": ["tattiche"],
+      "differences": "Android platform letterforms; the match-mode font box matches the observed REF label in Tattiche (25 x 14). Other names still need confirmation."
+    },
+    {
+      "id": "font.display.number",
+      "file": "GFX00.DAT",
+      "offset": "0x4e353",
+      "glyphStart": "0x4e52f",
+      "glyphCount": 99,
+      "family": "sans-serif",
+      "weight": 900,
+      "spaceAdvance": 4,
+      "screens": ["tattiche"],
+      "differences": "Android platform numerals fitted to the observed 15 x 9 team-rating ink box."
+    }
+  ],
+  "arrivalNotices": {
+    "order": ["television", "lineup", "hub"],
+    "television": {
+      "capture": "76-after-report.png",
+      "bounds": [128, 112, 384, 256],
+      "button": [384, 319, 81, 28],
+      "hitbox": [384, 319, 80, 28],
+      "revenueLire": 850000000
+    },
+    "lineup": {
+      "capture": "77-dismiss-round-news.png",
+      "bounds": [160, 183, 320, 113],
+      "button": [299, 267, 42, 20]
+    },
+    "hub": {
+      "capture": "78-next-round-hub.png"
+    }
+  },
+  "lineupPreflight": {
+    "unavailableStarters": {
+      "capture": "gioca-lineup-preflight.png",
+      "sha256": "520d3ace51a82244746a041733965d3c3e0b163c66b7112148f9cd6eaa6ff69e",
+      "bounds": [160, 162, 320, 155],
+      "cancelButton": [179, 288, 58, 20],
+      "continueButton": [403, 288, 58, 20],
+      "referenceTurn": {"day": 2, "home": "Lazio", "away": "Torino", "club": "Lazio", "manager": "ref", "turn": 1}
+    },
+    "goalkeeperBlock": {
+      "capture": "gioca-goalkeeper-block.png",
+      "sha256": "453cc586f5cde1e19cd74f4a569ca4c2cc67814430879f2543f631e8cf010358",
+      "bounds": [160, 183, 320, 113],
+      "acknowledgeButton": [299, 267, 42, 20],
+      "referenceTurn": {"day": 10, "home": "Lazio", "away": "Padova", "club": "Lazio", "manager": "ref", "turn": 1}
+    }
+  },
+  "fixtureHandoff": {
+    "footerBounds": [528, 435, 75, 28],
+    "awayAction": "Avversario",
+    "homeAction": "Gioca",
+    "registrationOrders": [
+      {
+        "key": "home-first",
+        "order": ["Bari", "Lazio"],
+        "captures": ["f-away-before-handoff.png", "f-home-after-handoff.png"]
+      },
+      {
+        "key": "away-first",
+        "order": ["Lazio", "Bari"],
+        "captures": ["f-reversed-first-manager.png", "f-reversed-home-manager.png"]
+      }
+    ]
+  },
+  "regularMatchLineups": {
+    "capture": "72-result-current.png",
+    "sha256": "6e9e6f271af6c9238e0f4134fcc44cdd15c83b8f9b5c56f35ff9028ab6f927a9",
+    "stadium": "Mario Rigamonti",
+    "clubs": [
+      {"name": "Brescia", "coach": "Mircea Lucescu",
+       "lineup": ["Ballotta", "Sabau", "Francini", "Baronchelli", "Adani", "Battistini",
+                  "Nappi", "Schenardi", "Cadete", "Corini", "Bonetti"]},
+      {"name": "Juventus", "coach": "Marcello Lippi",
+       "lineup": ["Peruzzi", "Ferrara", "Jarni", "Fusi", "K\u00f6hler", "Paulo Sousa",
+                  "Di Livio", "Conte", "Vialli", "R. Baggio", "Tacchinardi"]}
+    ]
+  },
+  "seasonFinale": {
+    "regularSeason": {
+      "provenance": "Original DOS game, normally started and played through all 34 matchdays as Lazio. The title was won outright.",
+      "finalMenu": {
+        "capture": "regular-season-final-return.png",
+        "sha256": "5f6576b28f326a6e20519939ee86c6c7c90305dde71a4ee7ee9d34faba4f3d6d",
+        "champion": "Juventus",
+        "city": "Torino",
+        "runnerUp": "Parma",
+        "third": "Milan",
+        "ribbonColors": ["#f4f2ee", "#232321"]
+      },
+      "finalStandings": {
+        "capture": "regular-season-final-standings.png",
+        "sha256": "9d10c407a7cc618d8f1b28347af68a408033f871c8cbe0eeb76a9a755b3b1295",
+        "turn": {"day": 34, "home": "Milan", "away": "Milan", "club": "Lazio", "manager": "ref", "turn": 1},
+        "columns": ["club", "points", "games", "wins", "draws", "losses", "goalsFor", "goalsAgainst", "movement"],
+        "rows": [
+          ["Juventus", 72, 34, 21, 9, 4, 79, 36, 0],
+          ["Parma", 70, 34, 20, 10, 4, 61, 30, 1],
+          ["Milan", 67, 34, 21, 4, 9, 66, 34, -1],
+          ["Sampdoria", 65, 34, 20, 5, 9, 60, 34, 0],
+          ["Inter", 61, 34, 18, 7, 9, 60, 46, 0],
+          ["Roma", 60, 34, 15, 15, 4, 62, 40, 0],
+          ["Fiorentina", 55, 34, 15, 10, 9, 48, 45, 1],
+          ["Napoli", 54, 34, 17, 3, 14, 58, 55, -1],
+          ["Lazio", 42, 34, 12, 6, 16, 58, 63, 0],
+          ["Cagliari", 38, 34, 8, 14, 12, 41, 54, 0],
+          ["Torino", 37, 34, 10, 7, 17, 36, 54, 0],
+          ["Reggiana", 36, 34, 8, 12, 14, 41, 52, 0],
+          ["Genoa", 36, 34, 9, 9, 16, 43, 59, 0],
+          ["Bari", 34, 34, 8, 10, 16, 39, 61, 0],
+          ["Foggia", 33, 34, 8, 9, 17, 39, 55, 1],
+          ["Padova", 33, 34, 9, 6, 19, 42, 65, -1],
+          ["Brescia", 32, 34, 10, 2, 22, 35, 57, 0],
+          ["Cremonese", 25, 34, 7, 4, 23, 34, 62, 0]
+        ]
+      },
+      "rollover": {
+        "capture": "regular-season-rollover.png",
+        "sha256": "2d27dc5443ba3a41ee739551b790f2edb1611028003fb4ecd862cf432eddc198",
+        "turn": {"day": 1, "home": "Bari", "away": "Lazio", "club": "Lazio", "manager": "ref", "turn": 1}
+      }
+    },
+    "finalMenu": {
+      "controllerOffset": "0x20792",
+      "standings": {"controlId": 929, "label": "Classifica", "returnsTo": "final-menu"},
+      "nextSeason": {"controlId": 930, "label": "Prossima stagione", "opens": "next-season-hub"},
+      "mainMenu": {"controlId": 915, "label": "Menu principale", "opens": "main-menu"}
+    },
+    "managedPlayoff": {
+      "noticeTitle": "Spareggio",
+      "titleOffset": "0x33437",
+      "winnerNoticeOffset": "0x33408",
+      "penaltiesNoticeOffset": "0x3338a",
+      "continuesTo": ["playoff-report", "final-menu"],
+      "controlledPenalties": {
+        "capture": "playoff-penalties-controlled.png",
+        "sha256": "99ef4490ed3a4f7958bdbf906751b878a237fdccee060d3b5167cfe3301aed36",
+        "provenance": "Original DOS renderer, controlled execution; not stock Risultato gameplay.",
+        "controlledSlot": 5,
+        "controlledSlotSha256": "45697485d8b4e9cbc34a0a48505ae4c0c07d0bea289eac26ab4f1afde4f089cc",
+        "seedByFixture": {"297": 1, "306": 1},
+        "skippedInstructionFileOffset": "0x21455",
+        "resumeFileOffset": "0x21459",
+        "formatDataOffset": "0x315a",
+        "bounds": [176, 169, 288, 141],
+        "button": [299, 281, 42, 20],
+        "firstLineY": 209,
+        "copyLeftInset": 30,
+        "lines": ["Fine de tempi supplementari,", "le squadre hanno pareggiato la serie dei rigori",
+                  "ha vinto Lazio per 5 a 4,", "conquistando lo scudetto."],
+        "clubReportOverrides": [
+          {"score": 0, "goals": [], "cards": []},
+          {"score": 0, "goals": [], "cards": [["Corino", 11, "yellow"], ["Corini", 28, "yellow"],
+                                             ["Nappi", 12, "yellow"], ["Cadete", 19, "yellow"]]}
+        ]
+      },
+      "observed": {
+        "provenance": "Original DOS game loaded an isolated matchday-34 save with only completed scores adjusted to create a title tie. The final league match and playoff were played normally.",
+        "hub": {
+          "turn": {"day": 34, "home": "Lazio", "away": "Brescia", "club": "Lazio", "manager": "ref", "turn": 1},
+          "disabledTiles": ["comprare", "vendere", "cassa", "decisioni"]
+        },
+        "pendingArchiveReload": {
+          "slot": 8,
+          "archiveSha256": "ae9b707b2ae9982867857afaf6e0f80db4205b6efedfe0146200bd7454a2d454",
+          "saveConfirmation": {
+            "capture": "penalties-run01-saved.png",
+            "sha256": "9a3fab3141f5846b9a02cc9793d4272c66bc45b165d0614c810fed6e3f54acbf"
+          },
+          "afterReload": {
+            "screen": "final-menu",
+            "capture": "penalties-run02-reloaded.png",
+            "sha256": "452c6d28d327edd4380c0a811d4df464e26b3a21c39614b4c0b8a43a96213f04"
+          }
+        },
+        "playoff-hub": {
+          "capture": "playoff-hub.png",
+          "sha256": "ff4ea8a519319fbd89f675cd4ee31309d2f37ca52e8dff9a489a2395afbbb5fa"
+        },
+        "playoff-goalkeeper": {
+          "capture": "playoff-preflight.png",
+          "sha256": "e24dfe11845c9a023edc8f14b0d56a3e0bb611915a97c10cb9b70d80c3fcc581"
+        },
+        "playoff-preflight": {
+          "capture": "playoff-outfield-preflight.png",
+          "sha256": "1a48e18c199bf545cc6070786dba9fbec3d293f1b83ad2566abe4ca58f3e8aa2"
+        },
+        "playoff-lineups": {
+          "capture": "playoff-actual-lineups.png",
+          "sha256": "e91ed0bffe76afb2651a773d38d96ce023492738a5ce5dae4d2c4a967101f18d",
+          "stadium": "Campo Neutral",
+          "clubs": [
+            {"name": "Lazio", "coach": "Zdenek Zeman",
+             "lineup": ["Orsi", "Negro", "Favalli", "Di Matteo", "Chamot", "Cravero",
+                        "Rambaudi", "Fuser", "Boksic", "Winter", "Signori"]},
+            {"name": "Brescia", "coach": "Mircea Lucescu",
+             "lineup": ["Ballotta", "Sabau", "Francini", "Baronchelli", "Adani", "Battistini",
+                        "Nappi", "Schenardi", "Cadete", "Piovanelli", "Bonetti"]}
+          ]
+        },
+        "playoff-winner": {
+          "capture": "playoff-title-notice.png",
+          "sha256": "1ab09b1ce37ff3c071eae26b4059708fe432a2ca87dceec9d4cf75beca0c3797",
+          "bounds": [224, 183, 192, 113],
+          "button": [299, 267, 42, 20],
+          "firstLineY": 223,
+          "lines": ["Fine dello Spareggio.", "Lazio ha vinto lo scudetto."]
+        },
+        "playoff-report": {
+          "capture": "playoff-final-report.png",
+          "sha256": "48d7a2cda156edeb232f3e42d9c1bc83a67d16c9e5cd3a0db95e2659674bbc4b",
+          "stadium": "Campo neutro",
+          "attendance": 82656,
+          "percentage": "92.0",
+          "tickets": 76043,
+          "gate": 1901088000,
+          "advertisingPercent": 100,
+          "advertising": 30000000,
+          "clubs": [
+            {"name": "Lazio", "manager": "ref", "player": 1, "score": 1,
+             "goals": [["1", 1878]], "cards": [["Orsi", 20, "yellow"], ["Winter", 13, "yellow"],
+                                             ["Boksic", 21, "yellow"], ["Signori", 30, "yellow"]]},
+            {"name": "Brescia", "manager": "COMPUTER", "player": null, "score": 0,
+             "goals": [], "cards": [["Schenardi", 18, "yellow"], ["Cadete", 14, "red"]]}
+          ]
+        },
+        "playoff-finale": {
+          "capture": "playoff-final-menu-return.png",
+          "sha256": "1b4223ad8b6623e948c213116e4929b1dcc3032387b8c4a85d694e3411788a52",
+          "champion": "Lazio",
+          "championLabel": "SS",
+          "city": "Lazio",
+          "crestBounds": [2, 117, 172, 105],
+          "runnerUp": "Brescia",
+          "third": "Juventus",
+          "ribbonColors": ["#f4f2ee", "#24a3df"]
+        },
+        "playoff-standings": {
+          "capture": "playoff-final-standings.png",
+          "sha256": "2237bd8f07c207ef353aaac8d3d3abf975aa6a466bf001d7effc0a944a479c96",
+          "turn": {"day": 34, "home": "Lazio", "away": "Brescia", "club": "Lazio", "manager": "ref", "turn": 1},
+          "rows": [
+            ["Lazio", 81, 35, 24, 6, 4, 86, 62, 1],
+            ["Brescia", 75, 33, 26, 0, 8, 68, 58, 1],
+            ["Juventus", 65, 33, 20, 8, 6, 82, 41, -1],
+            ["Milan", 58, 33, 19, 4, 11, 67, 39, -1],
+            ["Parma", 56, 33, 16, 11, 7, 59, 36, -1],
+            ["Sampdoria", 53, 33, 17, 5, 12, 58, 39, -1],
+            ["Inter", 52, 33, 16, 7, 11, 61, 49, -1],
+            ["Roma", 51, 33, 14, 12, 8, 63, 45, -1],
+            ["Napoli", 46, 33, 15, 4, 15, 58, 58, -1],
+            ["Fiorentina", 43, 33, 13, 7, 14, 47, 51, -1],
+            ["Bari", 34, 33, 9, 10, 15, 40, 59, 1],
+            ["Genoa", 31, 33, 9, 7, 18, 46, 62, 1],
+            ["Torino", 30, 33, 9, 6, 19, 36, 60, -1],
+            ["Reggiana", 29, 33, 7, 11, 16, 43, 57, -1],
+            ["Cagliari", 28, 33, 6, 13, 15, 41, 62, -1],
+            ["Foggia", 26, 33, 7, 8, 19, 39, 59, 0],
+            ["Padova", 24, 33, 7, 6, 21, 41, 71, -1],
+            ["Cremonese", 23, 33, 7, 5, 22, 36, 63, 0]
+          ]
+        }
+      }
+    }
+  },
+  "screenPlacements": {
+    "setup": {
+      "capture": "25-manager-blank.png",
+      "controls": [
+        ["tattiche.control.900", "0x30380", 900],
+        ["control.continue", "0x30398", 923],
+        ["control.archive", "0x303b0", 927]
+      ],
+      "drawCalls": [["manager.wordmark", "0x0853d", "0x0a98c", "0x0eb15"]]
+    },
+    "hub": {
+      "capture": "hub-day2.png",
+      "controls": [
+        ["hub.footer.main-menu", "0x30518", 915],
+        ["control.archive", "0x30530", 916],
+        ["hub.footer.news", "0x30548", 917],
+        ["hub.footer.play", "0x30560", 914]
+      ],
+      "drawCalls": [
+        ["hub.header.pitch", "0x0c578", "0x0c58e", "0x6314c", ["0x0c487", "0x0b674", 1]],
+        ["hub.header.ball", "0x0c5ad", "0x0c5c6", "0x63665", ["0x0c487", "0x0b674", 1]],
+        ["hub.panel.ball", "0x0c37a", "0x0c393", "0x71170", ["0x0c2db", "0x0b81e", 4]],
+        ["hub.panel.ball", "0x0c37a", "0x0c393", "0x71170", ["0x0c2db", "0x0b84c", 4]],
+        ["hub.panel.ball", "0x0c37a", "0x0c393", "0x71170", ["0x0c2db", "0x0b871", 4]]
+      ]
+    },
+    "tattiche": {
+      "capture": "tattiche-original.png",
+      "controls": [
+        ["control.arrow.up", "0x31314", 200, "normal"],
+        ["control.arrow.down", "0x3132c", 201, "normal"],
+        ["control.arrow.up", "0x31344", 202, "normal"],
+        ["control.arrow.down", "0x3135c", 203, "normal"],
+        ["control.arrow.up", "0x31374", 204, "normal"],
+        ["control.arrow.down", "0x3138c", 205, "normal"],
+        ["tattiche.control.900", "0x313a4", 900],
+        ["tattiche.control.902", "0x313bc", 902],
+        ["tattiche.control.902", "0x313d4", 903],
+        ["tattiche.save", "0x313ec", 904],
+        ["tattiche.load", "0x31404", 905]
+      ],
+      "images": [
+        ["tattiche.mode.defense.icon", "0x3141c"],
+        ["tattiche.mode.attack.icon", "0x31424"],
+        ["tattiche.training.icon", "0x3142c"]
+      ]
+    },
+    "formazione": {
+      "capture": "formazione.png",
+      "controls": [
+        ["tattiche.control.900", "0x3110c", 900],
+        ["control.arrow.up", "0x3116c", 200, "normal"],
+        ["control.arrow.down", "0x31184", 201, "normal"]
+      ]
+    },
+    "avversari": {
+      "capture": "avversari.png",
+      "controls": [["tattiche.control.900", "0x324ae", 900]]
+    },
+    "classifica": {
+      "capture": "classifica.png",
+      "controls": [["tattiche.control.900", "0x30b16", 900]]
+    },
+    "risultati": {
+      "capture": "risultati-current.png",
+      "controls": [
+        ["tattiche.control.900", "0x31ef2", 900],
+        ["control.step.left", "0x31f0a", 101],
+        ["control.step.right", "0x31f22", 100]
+      ],
+      "drawCalls": [["manager.wordmark", "0x0853d", "0x15f35", "0x0eb15"]]
+    },
+    "comprare": {
+      "capture": "comprare-selected.png",
+      "controls": [
+        ["tattiche.control.900", "0x324c6", 900],
+        ["comprare.buy", "0x324de", 924],
+        ["control.step.left", "0x324f6", 100],
+        ["control.step.right", "0x3250e", 101]
+      ],
+      "drawCalls": [["market.funds.safe", "0x196a3", "0x196bc", "0x71563"]]
+    },
+    "vendere": {
+      "capture": "vendere-selected.png",
+      "controls": [
+        ["tattiche.control.900", "0x32780", 900],
+        ["vendere.accept", "0x32798", 926],
+        ["vendere.reject", "0x327b0", 925],
+        ["control.step.left", "0x327c8", 100],
+        ["control.step.right", "0x327e0", 101],
+        ["control.scroll.up", "0x327f8", 103],
+        ["control.scroll.down", "0x32810", 104]
+      ],
+      "drawCalls": [["market.funds.safe", "0x1a537", "0x1a550", "0x71563"]]
+    },
+    "cassa": {
+      "capture": "cassa.png",
+      "controls": [["tattiche.control.900", "0x329c4", 900]],
+      "drawCalls": [["manager.wordmark", "0x0853d", "0x1bc50", "0x0eb15"]]
+    },
+    "decisioni": {
+      "capture": "decisioni.png",
+      "controls": [["tattiche.control.900", "0x32ad8", 900]],
+      "images": [
+        ["decisioni.ticket", "0x32a70"],
+        ["decisioni.credit.increase", "0x32a78"],
+        ["decisioni.advertising-board", "0x32a80"],
+        ["decisioni.credit.reduce", "0x32a88"],
+        ["decisioni.bonus-portrait", "0x32a90"]
+      ],
+      "drawCalls": [["manager.wordmark", "0x0853d", "0x1c964", "0x0eb15"]],
+      "constructedControls": [
+        {
+          "id": "decisioni.amount.increase",
+          "load": "0x1cc97", "bind": "0x1ce63", "imageOffset": "0x8bd32",
+          "positionTableEntries": ["0x32a98", "0x32aa0", "0x32aa8", "0x32ab8", "0x32ac0", "0x32ac8"]
+        },
+        {
+          "id": "decisioni.amount.decrease",
+          "load": "0x1ccc1", "bind": "0x1cebf", "imageOffset": "0x8c134",
+          "positionTableEntries": ["0x32a9c", "0x32aa4", "0x32aac", "0x32abc", "0x32ac4", "0x32acc"]
+        },
+        {
+          "id": "decisioni.credit.weeks.increase",
+          "load": "0x1cceb", "bind": "0x1cdca", "imageOffset": "0x8c536", "geometryPush": "0x1cda9"
+        },
+        {
+          "id": "decisioni.credit.weeks.decrease",
+          "load": "0x1cd15", "bind": "0x1ce00", "imageOffset": "0x8c7c8", "geometryPush": "0x1cddf"
+        },
+        {
+          "id": "decisioni.credit.confirm",
+          "load": "0x1cd3f", "bind": "0x1cf21", "imageOffset": "0x91470",
+          "positionTableEntries": ["0x32ad0", "0x32ad4"]
+        }
+      ]
+    },
+    "match-report": {
+      "capture": "74-direct-result-report.png",
+      "controls": [
+        ["control.continue", "0x32f9e", 923],
+        ["control.scroll.up", "0x32fb6", 102],
+        ["control.scroll.down", "0x32fce", 103],
+        ["control.scroll.up", "0x32fe6", 100],
+        ["control.scroll.down", "0x32ffe", 101],
+        ["control.scroll.up", "0x33016", 104],
+        ["control.scroll.down", "0x3302e", 105],
+        ["control.scroll.up", "0x33046", 106],
+        ["control.scroll.down", "0x3305e", 107]
+      ],
+      "drawCalls": [
+        ["match-report.cards.icon", "0x1f2db", "0x1f2f4", "0x712a5"],
+        ["match-report.cards.icon", "0x1f2db", "0x1f309", "0x712a5"],
+        ["match-report.goals.icon", "0x1f32b", "0x1f344", "0x7142e"],
+        ["match-report.goals.icon", "0x1f32b", "0x1f35a", "0x7142e"],
+        ["manager.wordmark", "0x0853d", "0x1f5ab", "0x0eb15"]
+      ]
+    },
+    "match-lineups": {
+      "capture": "72-result-current.png",
+      "controls": [],
+      "drawCalls": [["match-lineups.wordmark", "0x1ee41", "0x1ee5a", "0x0fc07"]]
+    },
+    "notizie": {
+      "capture": "notizie.png",
+      "surfaceOrigin": [144, 72],
+      "controls": [],
+      "drawCalls": [["notizie.masthead", "0x1e00a", "0x1e077", "0x718dc"]]
+    },
+    "arrival.television": {
+      "capture": "76-after-report.png",
+      "surfaceOrigin": [128, 112],
+      "controls": [["arrival.television.continue", "0x3057c", 928]],
+      "drawCalls": [["arrival.television.banner", "0xbb85", "0xbbe3", "0x735d4"]]
+    },
+    "season-finale": {
+      "capture": "regular-season-final-return.png",
+      "controls": [
+        ["season-finale.standings", "0x334ec", 929],
+        ["season-finale.next-season", "0x33504", 930],
+        ["hub.footer.main-menu", "0x3351c", 915]
+      ],
+      "drawCalls": [["season-finale.illustration", "0x20823", "0x20839", "0x93a17"]]
+    },
+    "dos-match-selector": {
+      "capture": "70-risultato-selected.png",
+      "outOfScopeReason": "Gioca goes directly to Risultato in the Android Manager; the separate DOS match, audio and display selector is excluded.",
+      "controls": [
+        ["dos-match-selector.interactive", "0x30cf8", 100],
+        ["dos-match-selector.television", "0x30d10", 101],
+        ["dos-match-selector.result", "0x30d28", 102],
+        ["dos-match-selector.normal-view", "0x30d40", 103],
+        ["dos-match-selector.zoom-view", "0x30d58", 104]
+      ],
+      "images": [
+        ["dos-match-selector.effects", "0x30d70"],
+        ["dos-match-selector.ambience", "0x30d78"],
+        ["dos-match-selector.lineups", "0x30d80"],
+        ["dos-match-selector.duration", "0x30d88"]
+      ]
+    },
+    "dos-match-interval": {
+      "sourceEvidence": "PCMANAG.DAT interval renderer loads control tables at 0x1f76c and 0x1f797. Only the interval-specific sprite pair is listed; the two other controls use sprites also mapped in Tattiche.",
+      "outOfScopeReason": "The Android Manager skips the DOS live match and its interval controls on the direct Risultato path.",
+      "controls": [
+        ["dos-match-interval.team-control", "0x33076", 919],
+        ["dos-match-interval.team-control", "0x330a6", 920]
+      ]
+    }
+  },
+  "additionalTextSamples": [
+    {"screen": "hub", "font": "font.display.compact", "text": "ALLENATORE", "inkBounds": [368, 80, 157, 12]},
+    {"screen": "classifica", "font": "font.display.compact", "text": "CLASSIFICA GENERALE", "inkBounds": [61, 77, 272, 12]},
+    {"screen": "classifica", "font": "font.manager.general", "text": "SQUADRA", "inkBounds": [154, 129, 57, 9]},
+    {"screen": "risultati", "font": "font.display.compact", "text": "PARTITE DELLA GIORNATA", "inkBounds": [89, 164, 309, 12]},
+    {"screen": "comprare", "font": "font.display.compact", "text": "ACQUISTO GIOCATORE", "inkBounds": [42, 72, 254, 13]},
+    {"screen": "cassa", "font": "font.display.compact", "text": "RESOCONTO DI CASSA SETTIMANALE", "inkBounds": [107, 63, 432, 12]},
+    {"screen": "decisioni", "font": "font.display.compact", "text": "DECISIONI ECONOMICHE", "inkBounds": [182, 63, 269, 12]}
+  ],
+  "tatticheLayout": {
+    "viewport": [640, 480],
+    "coordinateConvention": "Logical [x,y,width,height]. Hitboxes are separate from observed visual bounds.",
+    "rectangles": {
+      "competitionBanner": [0, 10, 639, 33],
+      "managerCard": [23, 65, 268, 68],
+      "roster": [8, 141, 291, 200],
+      "training": [6, 352, 294, 117],
+      "trainingMeter": [35, 392, 259, 59],
+      "trainingDefenseIncrease": [62, 398, 19, 19],
+      "trainingDefenseDecrease": [62, 425, 19, 19],
+      "trainingMidfieldIncrease": [158, 398, 19, 19],
+      "trainingMidfieldDecrease": [158, 425, 19, 19],
+      "trainingAttackIncrease": [248, 398, 19, 19],
+      "trainingAttackDecrease": [248, 425, 19, 19],
+      "tacticsPanel": [311, 61, 323, 327],
+      "tacticsHeading": [311, 61, 323, 28],
+      "preset343": [320, 94, 42, 18],
+      "preset352": [372, 94, 42, 18],
+      "preset433": [424, 94, 42, 18],
+      "preset442": [476, 94, 42, 18],
+      "preset532": [528, 94, 42, 18],
+      "preset541": [580, 94, 42, 18],
+      "tacticTitle": [324, 116, 296, 19],
+      "pitch": [321, 150, 302, 182],
+      "defensePosition": [317, 352, 86, 27],
+      "attackPosition": [407, 352, 88, 27],
+      "cancel": [504, 352, 60, 27],
+      "finish": [569, 352, 60, 27],
+      "saveTactic": [336, 393, 107, 27],
+      "loadTactic": [483, 393, 107, 27],
+      "return": [547, 438, 73, 28]
+    },
+    "hitboxes": {
+      "trainingDefenseIncrease": [62, 398, 19, 18],
+      "trainingDefenseDecrease": [62, 425, 19, 18],
+      "trainingMidfieldIncrease": [158, 398, 19, 18],
+      "trainingMidfieldDecrease": [158, 425, 19, 18],
+      "trainingAttackIncrease": [248, 398, 19, 18],
+      "trainingAttackDecrease": [248, 425, 19, 18],
+      "cancel": [504, 352, 60, 26],
+      "finish": [569, 352, 60, 26],
+      "saveTactic": [336, 393, 105, 26],
+      "loadTactic": [483, 393, 105, 26],
+      "return": [547, 438, 72, 28]
+    },
+    "pitchGrid": {
+      "columns": 15,
+      "rows": 9,
+      "firstCenter": [332, 160],
+      "lastCenter": [612, 320],
+      "step": [20, 20],
+      "firstTileOrigin": [322, 151]
+    },
+    "editZone": {
+      "handleSize": [10, 10],
+      "handlePlacement": "Immediately outside each corner of the highlighted tile rectangle.",
+      "handleOrientation": "White diagonal on blue; the top-left diagonal rises to the right. Mirror it across each axis for the other corners.",
+      "referenceCaptures": ["defense-mode-calibrated.png", "attack-editor.png"]
+    },
+    "controlVisuals": {
+      "presets": ["3-4-3", "3-5-2", "4-3-3", "4-4-2", "5-3-2", "5-4-1"],
+      "positionModes": [
+        {"frame": "defensePosition", "sprite": "tattiche.mode.defense.icon", "origin": [322, 357], "phase": "DIFESA"},
+        {"frame": "attackPosition", "sprite": "tattiche.mode.attack.icon", "origin": [413, 356], "phase": "ATTACCO"}
+      ],
+      "commands": [
+        {"frame": "cancel", "sprite": "tattiche.control.902.primary", "caption": "Annulla", "inkBounds": [512, 361, 45, 9]},
+        {"frame": "finish", "sprite": "tattiche.control.902.primary", "caption": "Termina", "inkBounds": [578, 361, 44, 9]},
+        {"frame": "saveTactic", "sprite": "tattiche.save.primary", "caption": "Memorizza", "inkBounds": [371, 402, 59, 10]},
+        {"frame": "loadTactic", "sprite": "tattiche.load.primary", "caption": "Carica", "inkBounds": [528, 402, 34, 10]},
+        {"frame": "return", "sprite": "tattiche.control.900.primary", "caption": "Ritorna", "inkBounds": [572, 446, 39, 9]}
+      ],
+      "observedStates": {
+        "idle": {"referenceCapture": "tattiche-original.png", "disabled": ["finish"]},
+        "positionEditor": {"referenceCapture": "attack-editor.png", "disabled": []}
+      }
+    },
+    "palette": {
+      "workspace": "#a2a2a2",
+      "panel": "#717171",
+      "paper": "#ffffff",
+      "ink": "#000000",
+      "blue": "#00457d",
+      "rosterLight": "#aebed3",
+      "rosterBlue": "#6996be",
+      "pitchLight": "#188614",
+      "pitchDark": "#186914",
+      "pitchSelectionLight": "#a2d324",
+      "pitchSelectionDark": "#86aa1c",
+      "highlight": "#ffe320"
+    },
+    "textSamples": [
+      {"screen": "tattiche", "font": "font.display.compact", "text": "TATTICHE", "inkBounds": [418, 69, 112, 12]},
+      {"screen": "tattiche", "font": "font.manager.general", "text": "JUVENTUS", "inkBounds": [443, 121, 58, 9]},
+      {"screen": "tattiche", "font": "font.manager.general", "text": "GIOCATORE", "inkBounds": [56, 147, 67, 9]},
+      {"screen": "tattiche", "font": "font.manager.general", "text": "Peruzzi", "inkBounds": [41, 166, 38, 9]},
+      {"screen": "tattiche", "font": "font.manager.general", "text": "DIFENSORE", "inkBounds": [25, 454, 61, 9]},
+      {"screen": "tattiche", "font": "font.manager.name", "text": "REF", "inkBounds": [118, 68, 25, 14]},
+      {"screen": "tattiche", "font": "font.display.number", "text": "79", "inkBounds": [136, 116, 15, 9]}
+    ]
+  }
+}

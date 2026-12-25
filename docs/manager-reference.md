@@ -103,8 +103,10 @@ through the recovered DOS selection routine and compares the same fixture in
 Kotlin. The Manager playoff controller (`0x210ba`) prepares computer finalists,
 opens the managed turns away first when both finalists are human, and skips
 the managed report when both finalists are CPU. A managed playoff shows the
-title notice (or 5–4 penalties for a draw, from `0x1fe81`) and the report before
-the final menu. The playoff remains outside the regular results ledger.
+title notice and report before the final menu. The notice renderer has a 5–4
+penalties branch for a draw (`0x1fe81`), but stock **Risultato** first awards
+the first finalist a goal when its simulation ends level (`0x21455`). The
+playoff remains outside the regular results ledger.
 **Classifica** returns to the final menu; **Menu principale** exits without
 starting another season or writing a save. The final table preserves the DOS
 display quirk from `0xdf00`: after a playoff the champion displays 35 games
@@ -126,6 +128,48 @@ matches the DOS value `5772692307.692307` and saves at the first reopened hub,
 then loads into a fresh engine and verifies the second manager's cash on arrival.
 These checks use original-code invocations and headless flow tests, not
 Android navigation or a visual replay of the DOS finale.
+
+The separate V1 visual replay started normally and played all 34 matchdays
+with Lazio. Juventus finished first with 72 points. The original **Albo
+d'oro** opened the full final table via **Classifica**; **Ritorna** returned
+to the finale, and **Prossima stagione** reopened the Lazio career against
+Bari on matchday one. **Menu principale** was verified in a separate ending.
+
+To reach a managed title tie, a copy of the matchday-34 DOS archive changed
+only completed scores in its league ledger. The final league fixture and
+playoff were then played in the unmodified executable, not inferred from
+the headless engine. The playoff Hub retained **Giornata 34**, added
+**Spareggio**, and disabled the four transfer and finance tiles. Lazio
+beat Brescia 1–0; the red title notice appeared over the neutral-venue
+report before the finale. The report in this run displayed the literal
+goal row `1` with minute `1878`; this is an observed DOS display artifact,
+not an engine event. The final table displayed Lazio with 35 games and
+the other 17 clubs with 33. Capture hashes and observed display values
+are in [the visual specification](manager-visual-spec.json); the original
+screens and edited saves are kept locally outside the repository.
+
+The pre-match lineup screen on the original **Risultato** path also appeared
+in the playoff. The regular Brescia–Juventus comparison shows Mario Rigamonti
+and the coaches Mircea Lucescu and Marcello Lippi. The playoff version also
+shows the coaches rather than the manager profile names, and labels the venue
+`Campo Neutral`; the report later reads `Campo neutro`. Both lineup comparisons
+use the recorded display order of the XIs.
+
+The separate `playoff-penalties-controlled.png` capture shows the original
+5–4 penalties dialog over a 0–0 Lazio–Brescia report. In an isolated DOSBox-X
+run, the original game was started normally and loaded controlled slot 5.
+Setting the original RNG to 1 for fixtures 297 and 306 yielded two 0–0
+results. The debugger skipped only the playoff wrapper's increment at
+`0x21455` and resumed at `0x21459`; no executable bytes or score words were
+patched. The capture and its hash are tracked in the visual specification.
+It verifies appearance, not reachability through stock **Risultato** or the
+Android gameplay rule. The screenshot itself stays outside Git and the APK.
+
+In a separate playoff replay, the DOS game saved from the pending
+**Spareggio** Hub to slot 8. Loading that untouched archive later via
+**Carica** opened **Albo d'oro** instead of restoring the pending match.
+This is one observed DOS reload, not a general claim about every playoff
+save. The current engine can restore a pending playoff, as noted below.
 
 ## Local career archive
 
@@ -163,6 +207,16 @@ preflight. The original trace displays the TV award notice before that
 warning when an award is due. Match finance drafts are
 not stored by a pre-match save, as observed in the original. The archive is
 not wired to Android dialogs yet.
+
+The later full-screen DOS replay distinguishes two **Gioca** checks.
+Unavailable outfield starters show a **No / Sì** confirmation; **Sì**
+excludes them from the match. An injured or suspended starting goalkeeper
+instead gives a blocking **Ok** notice. In the Lazio career the original
+blocked kickoff on matchdays 10 and 28, then allowed it after swapping that
+keeper with an available reserve in **Formazione**. The current engine
+groups the unavailable keeper with other defections and rejects swapping
+absent players, so the visual proof does not establish functional parity
+for either of those keeper behaviors.
 
 ## Credit, market purchase, and separate managed turns
 
