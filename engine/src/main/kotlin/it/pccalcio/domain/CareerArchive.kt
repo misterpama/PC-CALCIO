@@ -311,18 +311,21 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
         writeNullableInt(news.absence?.ordinal)
         writeNullableInt(news.duration)
         writeNullableInt(news.marketAction?.ordinal)
+        if (news.category == NewsCategory.INJURIES) writeByte(news.injuryContext?.let { it.ordinal + 1 } ?: 0)
     }
 
     private fun DataInputStream.readNews(version: Int): CareerNews {
-        val index = countByte(NewsCategory.entries.lastIndex)
-        return CareerNews(NewsCategory.entries[index], readInt(), readInt(), readName(), readNullableInt(),
+        val category = NewsCategory.entries[countByte(NewsCategory.entries.lastIndex)]
+        return CareerNews(category, readInt(), readInt(), readName(), readNullableInt(),
             readLong().takeUnless { it == -1L }, readNullableInt()?.let {
                 require(it in AbsenceCause.entries.indices)
                 AbsenceCause.entries[it]
             }, readNullableInt(), if (version < 7) null else readNullableInt()?.let {
                 require(it in MarketNewsAction.entries.indices)
                 MarketNewsAction.entries[it]
-            })
+            }, if (version >= 11 && category == NewsCategory.INJURIES) {
+                InjuryContext.entries.getOrNull(countByte(InjuryContext.entries.size) - 1)
+            } else null)
     }
 
     private fun DataInputStream.countByte(max: Int): Int = readUnsignedByte().also { require(it <= max) }
@@ -345,7 +348,7 @@ class CareerArchive(private val directory: Path, private val career: ManagerCare
 
     private companion object {
         const val MAGIC = 0x50434341
-        const val FORMAT = 10
+        const val FORMAT = 11
         const val MAX_BYTES = 1_048_576
         const val MAX_ROSTER = 128
     }

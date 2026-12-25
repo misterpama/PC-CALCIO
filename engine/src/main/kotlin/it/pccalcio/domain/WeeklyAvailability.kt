@@ -18,7 +18,7 @@ internal object WeeklyAvailability {
                 updated = updated.addInjury(club, player.id, PlayerAbsence(AbsenceCause.INJURY, day - 1, duration))
                 if (player.transferValue?.let { it > NewsFeed.NEWS_VALUATION } == true) {
                     add(CareerNews(NewsCategory.INJURIES, day, club, player.name,
-                        absence = AbsenceCause.INJURY, duration = duration))
+                        absence = AbsenceCause.INJURY, duration = duration, injuryContext = InjuryContext.TRAINING))
                 }
             }
         }

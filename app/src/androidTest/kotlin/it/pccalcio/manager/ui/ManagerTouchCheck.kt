@@ -28,6 +28,7 @@ import it.pccalcio.domain.CareerOpeningLoader
 import it.pccalcio.domain.CareerNews
 import it.pccalcio.domain.CareerPlay
 import it.pccalcio.domain.CareerTurn
+import it.pccalcio.domain.InjuryContext
 import it.pccalcio.domain.ManagerFlow
 import it.pccalcio.domain.MatchGate
 import it.pccalcio.domain.MatchGateRules
@@ -157,6 +158,10 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(498, 103)
             tap(536, 404)
             capture("tactics-archive")
+            check(containsInk(155, 95, 45, 18, BLACK, SKY) && pixel(178, 133) == BLUE &&
+                pixel(367, 133) == BLUE && pixel(476, 210) == PAPER) {
+                "The tactics archive did not render the original title, headings and scroll-track palette"
+            }
             val modal = pixel(140, 90)
             tap(578, 452)
             check(pixel(140, 90) == modal) { "The archive let a touch through to the return button" }
@@ -197,8 +202,17 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             val expectedPurchase = opening.career.purchase(saved, listing, listing.askingPrice) as CareerTransfer.Accepted
             tap(85, 340)
             capture("purchase-empty")
+            if (saved.purchaseListings.size < 20) {
+                val emptyBlue = 0xFF304186.toInt()
+                check(pixel(42, 419) == emptyBlue && pixel(42, 430) == emptyBlue &&
+                    containsInk(40, 415, 6, 5, BLACK, emptyBlue) &&
+                    containsInk(135, 419, 12, 8, BLACK, emptyBlue)) {
+                    "Empty purchase listings did not keep the original grid palette"
+                }
+            }
             tap(140, 121)
             capture("purchase-selected")
+            check(redInitials(Box(478, 300, 19, 15))) { "Compra is missing its red initial" }
             tap(502, 307)
             tap(320, 274)
             capture("purchase-accepted")
@@ -443,7 +457,7 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
     fun regularReport() {
         val slot = 6
         check(careers.load(slot) == CareerArchiveLoad.Empty)
-        val openingTurn = opening.setup().enterName("REF").selectClub(1).continueCareer(110u) as CareerTurn.Hub
+        val openingTurn = opening.setup().enterName("REF").selectClub(1).continueCareer(176u) as CareerTurn.Hub
         check(openingTurn.fixture.homeId == 16 && openingTurn.fixture.awayId == 1 && openingTurn.fixture.matchday == 1)
         try {
             careers.save(slot, openingTurn)
@@ -473,6 +487,12 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(340, 377)
             assertNewsArticles(resumed, NewsCategory.INJURIES)
             capture("news-injuries")
+            test.runOnMainSync { activity.finish() }
+            launchArchive(slot)
+            dismissArrival()
+            tap(391, 450)
+            tap(340, 377)
+            assertNewsArticles(resumed, NewsCategory.INJURIES)
         } finally {
             deleteCareerSlot(slot)
         }
@@ -483,10 +503,17 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         fun club(id: Int?): String? = id?.let { teams.getJSONObject(it).getString("name") }
         val news = turn.news(category).filter { it.isVisible(turn.progress.completedMatchdays) }
         check(news.isNotEmpty()) { "The pinned report fixture produced no $category news" }
-        val article = news.first()
-        article.articleLines(checkNotNull(club(article.clubId)), club(article.relatedClubId)).forEachIndexed { line, copy ->
-            assertRenderedText(copy, Box(161, 156 + line * 13, 291, 13), 10, Face.POSITION, SHADOW,
-                background = WHITE, stippleColor = PAPER)
+        val visible = if (category == NewsCategory.INJURIES) news.take(5) else news.take(1)
+        if (category == NewsCategory.INJURIES) {
+            check(visible.map { it.injuryContext }.toSet() == InjuryContext.entries.toSet()) {
+                "The pinned report fixture did not publish both injury contexts: $visible"
+            }
+        }
+        visible.forEachIndexed { row, article ->
+            article.articleLines(checkNotNull(club(article.clubId)), club(article.relatedClubId)).forEachIndexed { line, copy ->
+                assertRenderedText(copy, Box(161, 156 + row * 39 + line * 13, 291, 13), 10, Face.POSITION, SHADOW,
+                    background = WHITE, stippleColor = PAPER.takeIf { row % 2 == 0 })
+            }
         }
     }
 
@@ -501,8 +528,14 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             "Nella giornata 1, Ferrara della squadra Juventus", "\u00e8 stato squalificato per una partita", "per espulsione"))
         check(!suspension.isVisible(0) && suspension.isVisible(1) && !listing.copy(matchday = 2).isVisible(1))
         val injury = CareerNews(NewsCategory.INJURIES, 1, 3, "Chamot", absence = AbsenceCause.INJURY, duration = 2)
-        check(injury.articleLines("Lazio", null) == listOf(
-            "Nella giornata 1, Chamot della squadra Lazio", "si \u00e8 infortunato"))
+        for ((context, copy) in listOf(
+            InjuryContext.MATCH to "si \u00e8 infortunato durante la partita",
+            InjuryContext.TRAINING to "si \u00e8 infortunato durante l'allenamento",
+            null to "si \u00e8 infortunato",
+        )) {
+            check(injury.copy(injuryContext = context).articleLines("Lazio", null) ==
+                listOf("Nella giornata 1, Chamot della squadra Lazio", copy))
+        }
     }
 
     fun regularFinale() {

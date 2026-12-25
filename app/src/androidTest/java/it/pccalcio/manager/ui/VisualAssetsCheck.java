@@ -69,7 +69,7 @@ public final class VisualAssetsCheck extends Instrumentation {
                     ManagerTouchCheck touch = new ManagerTouchCheck(this, captureScreens);
                     touch.newsCopy();
                     touch.regularReport();
-                    yield "; Brescia–Juventus 3–3, venue figures, and live news articles";
+                    yield "; Brescia–Juventus 3–3, venue figures, and both injury contexts before and after reload";
                 }
                 case "regular-finale" -> {
                     new ManagerTouchCheck(this, captureScreens).regularFinale();

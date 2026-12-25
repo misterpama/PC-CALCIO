@@ -594,7 +594,8 @@ class CareerReferenceTest {
         ), first.market.slots)
         assertEquals(PlayerAbsence(AbsenceCause.INJURY, 0, 2), first.squads.roster(0)[14].absence)
         assertEquals(listOf(
-            CareerNews(NewsCategory.INJURIES, 1, 0, "Player 0-14", absence = AbsenceCause.INJURY, duration = 2),
+            CareerNews(NewsCategory.INJURIES, 1, 0, "Player 0-14", absence = AbsenceCause.INJURY, duration = 2,
+                injuryContext = InjuryContext.TRAINING),
             CareerNews(NewsCategory.MARKET, 1, 3, "Player 3-9", amount = 14_117_000_000, marketAction = MarketNewsAction.LISTED),
         ), first.news.records)
 

@@ -5,6 +5,7 @@ import it.pccalcio.domain.AbsenceCause
 import it.pccalcio.domain.Adjustment
 import it.pccalcio.domain.CareerTransfer
 import it.pccalcio.domain.CareerTurn
+import it.pccalcio.domain.InjuryContext
 import it.pccalcio.domain.MarketListing
 import it.pccalcio.domain.MarketNewsAction
 import it.pccalcio.domain.NewsCategory
@@ -16,7 +17,7 @@ import it.pccalcio.manager.R
 private const val MARKET_GOLD = 0xFFAF8B25.toInt()
 private const val MARKET_WINE = 0xFF792C38.toInt()
 private const val MARKET_TEAL = 0xFF006179.toInt()
-private const val SALE_OFFER_BLUE = 0xFF304186.toInt()
+private const val MARKET_PANEL_BLUE = 0xFF304186.toInt()
 
 internal class PurchasePage(
     private val hub: CareerTurn.Hub,
@@ -31,16 +32,17 @@ internal class PurchasePage(
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
         banner(game, hub, clubTone = MARKET_GOLD)
         val listings = completion?.listings ?: hub.purchaseListings
-        marketRows(Box(10, 63, 331, 372), "ACQUISTO GIOCATORE", MARKET_WINE, 0, 20, showSlot = false) { index, row ->
+        marketRows(Box(10, 63, 331, 372), "ACQUISTO GIOCATORE", MARKET_WINE, 0, 20, showSlot = false,
+            drawBackground = { emptyListingBands(it) }) { index, row ->
             val listing = listings.getOrNull(index)
             val player = listing?.let { item -> hub.squads.roster(item.sellingClub).firstOrNull { it.id == item.playerId } }
-            val active = completion == null && listing != null && listing == selected
+            if (listing == null || player == null) return@marketRows
+            val active = completion == null && listing == selected
+            fill(row.copy(h = row.h + 1), BLACK)
             rosterRow(game, row.copy(w = row.w - 61), index + 1, player, active, showSlot = false, statistics = INDIGO)
-            marketValue(row, player, listing?.askingPrice, active)
-            if (listing != null) {
-                if (completion == null) target(row) { game.show(PurchasePage(hub, listing)) }
-                else shade(row, BLACK)
-            }
+            marketValue(row, player, listing.askingPrice, active)
+            if (completion == null) target(row) { game.show(PurchasePage(hub, listing)) }
+            else shade(row, BLACK)
         }
         marketCard(game, hub, 376, 155)
         val offerBox = Box(376, 208, 247, 215)
@@ -57,7 +59,9 @@ internal class PurchasePage(
             completion == null && offer > offerStep, completion == null && selected != null) { direction ->
             game.show(PurchasePage(hub, selected, (offer + direction.step(offerStep)).coerceAtLeast(offerStep)))
         }
-        button(Box(466, 293, 72, 28), "Compra", selected != null && completion == null) { purchase(game) }
+        button(Box(466, 293, 72, 28), "Compra", selected != null && completion == null, accentInitial = true) {
+            purchase(game)
+        }
         if (completion != null) {
             text(if (completion.accepted) "OFFERTA ACCETTATA" else "OFFERTA REGISTRATA",
                 Box(383, 330, 234, 24), 18, align = Align.CENTER, bold = true, shadow = BLACK)
@@ -137,9 +141,9 @@ internal class SalePage(
             game.show(SalePage(game.opening.career.adjustAskingPrice(hub, direction), initialPlayer, first))
         }
         bevel(Box(386, 295, 248, 126), BLACK)
-        fill(Box(389, 298, 242, 23), SALE_OFFER_BLUE)
+        fill(Box(389, 298, 242, 23), MARKET_PANEL_BLUE)
         fill(Box(389, 322, 242, 47), SHADOW)
-        checker(Box(389, 370, 242, 48), BLACK, SALE_OFFER_BLUE)
+        checker(Box(389, 370, 242, 48), BLACK, MARKET_PANEL_BLUE)
         text("Migliore offerta", Box(389, 298, 242, 23), 19, align = Align.CENTER, bold = true, shadow = BLACK)
         val bid = listing?.bestOffer
         if (bid != null && player != null) {
@@ -211,7 +215,8 @@ internal class SalePage(
 }
 
 private fun RetroCanvas.marketRows(
-    box: Box, title: String, titleColor: Int, first: Int, count: Int, showSlot: Boolean = true, drawRow: (Int, Box) -> Unit,
+    box: Box, title: String, titleColor: Int, first: Int, count: Int, showSlot: Boolean = true,
+    drawBackground: (Box) -> Unit = {}, drawRow: (Int, Box) -> Unit,
 ) {
     bevel(box, BLACK)
     val body = box.inset(2)
@@ -224,7 +229,17 @@ private fun RetroCanvas.marketRows(
     val caption = Box(body.x + tableWidth - 61, 94, 61, 17)
     frame(caption, DARK_GREEN)
     text("PREZZO", caption, 13, align = Align.CENTER, bold = true, shadow = BLACK)
+    drawBackground(Box(body.x, 113, tableWidth, count * 16 - 1))
     repeat(count) { row -> drawRow(first + row, Box(body.x, 113 + 16 * row, tableWidth, 15)) }
+}
+
+private fun RetroCanvas.emptyListingBands(body: Box) {
+    fill(Box(body.x + 1, body.y, 114, body.h), MARKET_PANEL_BLUE)
+    checker(Box(body.x + 116, body.y, 119, body.h), BLACK, MARKET_PANEL_BLUE)
+    fill(Box(body.x + 236, body.y, 29, body.h), MARKET_PANEL_BLUE)
+    fill(Box(body.x + 267, body.y, 59, body.h), MARKET_PANEL_BLUE)
+    for (x in body.x + 135..body.x + 215 step 20) fill(Box(x, body.y, 1, body.h), BLACK)
+    for (y in body.y + 15 until body.bottom step 16) fill(Box(body.x, y, body.w, 1), BLACK)
 }
 
 private fun RetroCanvas.marketValue(row: Box, player: SeasonPlayer?, amount: Long?, selected: Boolean) {
@@ -388,8 +403,12 @@ internal fun CareerNews.articleLines(club: String, other: String?): List<String>
         }
         NewsCategory.INJURIES -> {
             add("$day $player della squadra $club")
-            // The saved news record does not distinguish match injuries from training injuries.
-            add("si \u00e8 infortunato")
+            val context = when (injuryContext) {
+                InjuryContext.MATCH -> " durante la partita"
+                InjuryContext.TRAINING -> " durante l'allenamento"
+                null -> ""
+            }
+            add("si \u00e8 infortunato$context")
         }
         NewsCategory.MARKET -> {
             add("$day la squadra $club")

@@ -162,7 +162,52 @@ class CareerArchiveTest {
         }
     }
 
-    private fun legacyPayload(version: Int): ByteArray {
+    @Test
+    fun `match and training news preserve their origins on a fresh career load`() {
+        val directory = folder.newFolder().toPath()
+        val career = ManagerCareer(league, "test-v1", neutralFormation)
+        val valued = SeasonSquads(league.clubNames.mapValues { (club, _) ->
+            squads.roster(club).map { it.copy(name = "Player $club-${it.id}", transferValue = 3_000_000_000L) }
+        })
+        val score = Score(1, 0)
+        val progress = league.progress().record(score)
+        val match = PlayedLeagueMatch(league.fixtures.first(),
+            MatchOutcome(score, emptyList(), emptyList(), listOf(Injury(0, 2, 0, 3)), 0u), progress)
+        val news = NewsFeed().afterMatch(match, valued)
+        val (available, combined) = WeeklyAvailability.apply(1, valued.afterMatch(match), news, GameRandom(0u))
+        val turn = career.restore(CareerState(listOf(CareerParticipant(manager, initialTactic)), available, null, combined),
+            42u, progress.playedScores)
+        CareerArchive(directory, career).save(0, turn)
+
+        val restarted = CareerArchive(directory, ManagerCareer(league, "test-v1", neutralFormation))
+        val injuries = (restarted.load(0) as CareerArchiveLoad.Loaded).hub.news(NewsCategory.INJURIES)
+        assertEquals(CareerNews(NewsCategory.INJURIES, 1, 0, "Player 0-2", absence = AbsenceCause.INJURY,
+            duration = 3, injuryContext = InjuryContext.MATCH), injuries.first())
+        assertEquals(setOf(InjuryContext.TRAINING), injuries.drop(1).map { it.injuryContext }.toSet())
+        assertEquals(combined.records, injuries)
+    }
+
+    @Test
+    fun `version ten injury news stays neutral after loading and resaving`() {
+        val directory = folder.newFolder().toPath()
+        val career = ManagerCareer(league, "test-v1", neutralFormation)
+        val archive = CareerArchive(directory, career)
+        val records = listOf(
+            CareerNews(NewsCategory.INJURIES, 1, 0, "Injured", absence = AbsenceCause.INJURY, duration = 2),
+            CareerNews(NewsCategory.SUSPENSIONS, 1, 1, "Suspended", absence = AbsenceCause.RED_CARD, duration = 1),
+        )
+        val path = directory.resolve("career-0.pcc")
+        val original = legacyPayload(10, records)
+        Files.write(path, original)
+
+        val loaded = (archive.load(0) as CareerArchiveLoad.Loaded).hub
+        assertEquals(records, loaded.state.news.records)
+        assertArrayEquals(original, Files.readAllBytes(path))
+        archive.save(1, loaded)
+        assertEquals(records, (archive.load(1) as CareerArchiveLoad.Loaded).hub.state.news.records)
+    }
+
+    private fun legacyPayload(version: Int, news: List<CareerNews> = emptyList()): ByteArray {
         val payload = ByteArrayOutputStream()
         DataOutputStream(payload).use { output ->
             output.writeInt(0x50434341)
@@ -194,12 +239,29 @@ class CareerArchiveTest {
                         output.writeByte(PlayerRole.DEFENDER.ordinal)
                         output.writeByte(99)
                     }
+                    if (version >= 6) output.writeBoolean(false)
+                    if (version >= 7) output.writeLong(0)
                 }
             }
+            if (version >= 8) output.writeInt(0)
             if (version >= 2) {
                 output.writeBoolean(false)
                 output.writeInt(0)
-                output.writeInt(0)
+                output.writeInt(news.size)
+                for (item in news) {
+                    output.writeByte(item.category.ordinal)
+                    output.writeInt(item.matchday)
+                    output.writeInt(item.clubId)
+                    output.writeBoolean(true)
+                    output.writeUTF(checkNotNull(item.playerName))
+                    output.writeBoolean(false)
+                    output.writeLong(-1)
+                    output.writeBoolean(true)
+                    output.writeInt(checkNotNull(item.absence).ordinal)
+                    output.writeBoolean(true)
+                    output.writeInt(checkNotNull(item.duration))
+                    output.writeBoolean(false)
+                }
             }
             val checksum = CRC32().apply { update(payload.toByteArray()) }.value
             output.writeInt(checksum.toInt())

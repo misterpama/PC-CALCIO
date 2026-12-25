@@ -4,6 +4,8 @@ enum class NewsCategory { MARKET, SUSPENSIONS, INJURIES }
 
 enum class MarketNewsAction { PURCHASED, BID_PLACED, BID_ACCEPTED, LISTED, BID_REJECTED }
 
+enum class InjuryContext { MATCH, TRAINING }
+
 data class CareerNews(
     val category: NewsCategory,
     val matchday: Int,
@@ -14,7 +16,12 @@ data class CareerNews(
     val absence: AbsenceCause? = null,
     val duration: Int? = null,
     val marketAction: MarketNewsAction? = null,
-)
+    val injuryContext: InjuryContext? = null,
+) {
+    init {
+        require(injuryContext == null || category == NewsCategory.INJURIES)
+    }
+}
 
 internal class NewsFeed(records: List<CareerNews> = emptyList()) {
     val records = records.toList()
@@ -54,7 +61,7 @@ internal class NewsFeed(records: List<CareerNews> = emptyList()) {
                 val player = squads.roster(injury.teamId).first { it.id == injury.playerId }
                 if (player.transferValue?.let { it > NEWS_VALUATION } == true) {
                     add(CareerNews(NewsCategory.INJURIES, day, injury.teamId, player.name,
-                        absence = AbsenceCause.INJURY, duration = injury.duration))
+                        absence = AbsenceCause.INJURY, duration = injury.duration, injuryContext = InjuryContext.MATCH))
                 }
             }
         }

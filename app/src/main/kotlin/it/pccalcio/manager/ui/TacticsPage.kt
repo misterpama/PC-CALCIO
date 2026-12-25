@@ -248,10 +248,19 @@ internal class TacticsPage(
     ) : ManagerPage {
         override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
             parent.draw(ui, game)
-            modal(Box(137, 86, 369, 308), "CARICAMENTO TATTICA")
+            targets.clear()
+            val dialog = Box(137, 86, 369, 308)
+            fill(dialog.copy(x = dialog.x + 4, y = dialog.y + 4), BLACK)
+            bevel(dialog)
+            val title = Box(144, 92, 355, 22)
+            checker(title, BLACK, SKY)
+            text("CARICAMENTO TATTICA", title, 16, align = Align.CENTER, face = Face.HEADING, shadow = BLACK)
             frame(Box(148, 121, 344, 216), SHADOW)
-            text("NOME", Box(171, 125, 153, 17), 13, align = Align.CENTER, bold = true)
-            text("GIOCATORE", Box(355, 125, 97, 17), 13, align = Align.CENTER, bold = true)
+            for ((label, box) in listOf("NOME" to Box(171, 125, 153, 17), "GIOCATORE" to Box(355, 125, 97, 17))) {
+                fill(box.copy(x = box.x + 2, y = box.y + 2), BLACK)
+                fill(box, BLUE)
+                text(label, box, 13, align = Align.CENTER, bold = true)
+            }
             repeat(10) { row ->
                 val index = first + row
                 val entry = entries[index]
@@ -265,10 +274,11 @@ internal class TacticsPage(
                 }
             }
             val last = (entries.size - 10).coerceAtLeast(0)
-            button(Box(467, 149, 19, 18), "^", first > 0) {
+            frame(Box(467, 165, 19, 147), PAPER)
+            arrowControl(Box(467, 149, 19, 18), Direction.UP, first > 0, alwaysShowArrow = true) {
                 game.show(TacticLoadPage(parent, entries, (first - 10).coerceAtLeast(0), selected))
             }
-            button(Box(467, 311, 19, 18), "v", first < last) {
+            arrowControl(Box(467, 311, 19, 18), Direction.DOWN, first < last, alwaysShowArrow = true) {
                 game.show(TacticLoadPage(parent, entries, (first + 10).coerceAtMost(last), selected))
             }
             val entry = selected?.let(entries::get) as? TacticArchiveEntry.Saved
