@@ -141,7 +141,7 @@ internal class MatchReportPage(
         }
         fill(Box(1, 426, 638, 1), WHITE)
         leagueWordmark(52, 448)
-        footerControl(Box(542, 440, 74, 28), "Continua", FooterIcon.FORWARD, accentInitial = true, activate = proceed)
+        footerControl(Box(542, 440, 74, 28), "Continua", FooterIcon.FORWARD, activate = proceed)
     }
 
     private fun RetroCanvas.statistics(game: ManagerGameView) {
@@ -339,14 +339,15 @@ internal class FinalePage(private val menu: ManagerFlow.FinalMenu, private val l
             text("${row.rank}\u00ba CLASSIFICATO", Box(x + 52, 345, 224, 21), 18, BLACK, Align.CENTER, bold = true)
             text(game.club(row.league.clubId).name, Box(x + 52, 371, 224, 32), 20, align = Align.CENTER, bold = true, shadow = BLACK)
         }
-        footerControl(Box(36, 432, 123, 28), "Classifica", FooterIcon.NEWS, iconColor = 0xFF00BD30.toInt(),
-            accentInitial = true) {
+        footerControl(Box(36, 432, 123, 28), "Classifica", FooterIcon.NEWS, iconColor = 0xFF00BD30.toInt()) {
             game.show(FinalStandingsPage(this@FinalePage, menu.openFinalStandings(), lastTurn))
         }
-        footerControl(Box(256, 432, 132, 28), "Prossima stagione", FooterIcon.PLAY, iconColor = 0xFF00BD30.toInt(),
-            accentInitial = true) { game.arrive(menu.startNextSeason()) }
-        footerControl(Box(500, 432, 118, 28), "Menu principale", FooterIcon.MENU, iconColor = 0xFFE8A31E.toInt(),
-            accentInitial = true) { back(game) }
+        footerControl(Box(256, 432, 132, 28), "Prossima stagione", FooterIcon.PLAY, iconColor = 0xFF00BD30.toInt()) {
+            game.arrive(menu.startNextSeason())
+        }
+        footerControl(Box(500, 432, 118, 28), "Menu principale", FooterIcon.MENU, iconColor = 0xFFE8A31E.toInt()) {
+            back(game)
+        }
     }
 
     private fun RetroCanvas.scudetto(green: Int) {

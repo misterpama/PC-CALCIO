@@ -25,11 +25,15 @@ import it.pccalcio.domain.CareerArchive
 import it.pccalcio.domain.CareerArchiveEntry
 import it.pccalcio.domain.CareerArchiveLoad
 import it.pccalcio.domain.CareerOpeningLoader
+import it.pccalcio.domain.CareerNews
 import it.pccalcio.domain.CareerPlay
 import it.pccalcio.domain.CareerTurn
 import it.pccalcio.domain.ManagerFlow
 import it.pccalcio.domain.MatchGate
 import it.pccalcio.domain.MatchGateRules
+import it.pccalcio.domain.NewsCategory
+import it.pccalcio.domain.MarketNewsAction
+import it.pccalcio.domain.AbsenceCause
 import it.pccalcio.domain.PriceControl
 import it.pccalcio.domain.Adjustment
 import it.pccalcio.domain.CareerTransfer
@@ -69,9 +73,24 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         var completed = false
         try {
             launch()
-            capture("launcher")
+            capture("launcher") { frame ->
+                // Insets report hidden before Android finishes animating its gesture pill out.
+                (465..477).all { y ->
+                    val (sx, sy) = screen(320, y)
+                    frame.getPixel(sx.roundToInt(), sy.roundToInt()) == Color.BLACK
+                }
+            }
+            check(pixel(290, 160) == 0xFF008A48.toInt() && pixel(320, 160) == WHITE &&
+                pixel(350, 160) == 0xFFCE2529.toInt() && pixel(320, 450) == SHADOW) {
+                "Launcher did not put the tricolor below the title and leave the footer clear"
+            }
+            assertRenderedText("Campionato Manager 1994/95", Box(199, 275, 242, 34), 12, Face.LABEL, BLACK,
+                Align.CENTER, crop = Box(206, 283, 228, 18), background = PAPER)
             tap(320, 290)
             capture("setup-empty")
+            check(redInitials(Box(376, 442, 23, 15), Box(480, 442, 25, 15), Box(568, 442, 22, 15))) {
+                "Setup footer initials are missing"
+            }
             assertCrests((0..17).map { id ->
                 Crest(id, 358 + id % 4 * 64, 49 + id / 4 * 77, 48, if (id == 3) 65 else 64)
             })
@@ -86,10 +105,22 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(581, 451)
             assertViewport()
             capture("hub-opening")
+            check(redInitials(Box(66, 441, 14, 15), Box(208, 441, 15, 15), Box(382, 441, 17, 15),
+                Box(552, 441, 18, 15))) { "Hub footer initials are missing" }
 
             tap(444, 156)
             capture("tactics-default")
             check(pixel(315, 63) == Color.BLACK) { "Tattiche did not open from the live Hub" }
+            listOf(36, 131, 221).forEach { x ->
+                check(containsInk(x, 415, 19, 19, 0xFF23252A.toInt(), 0xFFF6F7F0.toInt())) {
+                    "The training meter at x=$x does not show a paneled football"
+                }
+            }
+            check(containsInk(274, 374, 15, 15, 0xFF23252A.toInt(), 0xFFF6F7F0.toInt())) {
+                "The red training meter does not show its football"
+            }
+            check(redInitials(Box(508, 356, 17, 19), Box(573, 356, 18, 19), Box(363, 396, 14, 19), Box(523, 396, 16, 19),
+                Box(565, 443, 15, 18))) { "Tactics button initials are missing" }
             tap(597, 365)
             tap(341, 103)
             capture("tactics-preset")
@@ -111,6 +142,8 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(167, 406)
             tap(391, 404)
             capture("tactics-overwrite")
+            assertRenderedText("esiste gi\u00e0.", Box(238, 214, 181, 16), 11, Face.POSITION, background = PAPER)
+            assertRenderedText("Seleziona:", Box(238, 242, 181, 16), 11, Face.POSITION, background = PAPER)
             tap(250, 312)
             check(readTactic() == original) { "Rejecting the overwrite changed the saved tactic" }
             tap(391, 404)
@@ -128,6 +161,9 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(578, 452)
             check(pixel(140, 90) == modal) { "The archive let a touch through to the return button" }
             tap(210, 156)
+            check(redInitials(Box(424, 343, 16, 15), Box(422, 367, 16, 15))) {
+                "The tactics archive actions lost their red initials"
+            }
             tap(446, 348)
             tap(578, 452)
             tap(444, 156)
@@ -237,14 +273,12 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
                 capture("cash-published")
                 tap(579, 452)
                 tap(391, 450)
+                check(redInitials(Box(424, 371, 16, 17))) { "Notizie's Ritorna initial is missing" }
                 check(newsLamp(152)) { "Notizie did not select Mercato on entry" }
-                capture("news-market")
                 tap(270, 377)
                 check(newsLamp(228) && !newsLamp(152)) { "The Squalifiche filter did not take over the active lamp" }
-                capture("news-suspensions")
                 tap(340, 377)
                 check(newsLamp(304) && !newsLamp(228)) { "The Infortuni filter did not take over the active lamp" }
-                capture("news-injuries")
             }
             completed = true
         } finally {
@@ -339,23 +373,50 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         val bid = checkNotNull(listing.bestOffer)
         check(listing.playerId == peruzzi.id && bid.buyer == 17 && bid.price == 2_488_000_000L)
         try {
-            careers.save(fixtureSlot, offered)
+            careers.save(fixtureSlot, listed)
+            launchArchive(fixtureSlot)
+            dismissArrival()
+            startKickoff()
+            continueFromLineups()
+            tap(580, 455)
+            dismissArrival(leaveMarketNotice = true)
+            check(newsLamp(152)) { "A newly published offer did not open the Mercato tab" }
+            val article = checkNotNull(offered.incomingOfferArticle())
+            article.articleLines("Padova", "Juventus").forEachIndexed { line, copy ->
+                assertRenderedText(copy, Box(161, 156 + line * 13, 291, 13), 10, Face.POSITION, DARK_GREEN,
+                    background = WHITE, stippleColor = PAPER)
+            }
+            capture("sale-bid-news")
+            tap(442, 379)
+            val badge = Box(184, 376, 66, 14)
+            capture("sale-bid-hub")
+            assertRenderedText("OFFERTA", badge, 12, Face.LABEL, YELLOW, Align.CENTER, background = DEEP_BLUE)
+            saveCareer(fixtureSlot)
+            check((careers.load(fixtureSlot) as CareerArchiveLoad.Loaded).hub.saleListing == listing)
             for (accept in listOf(false, true)) {
-                if (accept) test.runOnMainSync { activity.finish() }
+                test.runOnMainSync { activity.finish() }
                 launchArchive(fixtureSlot)
                 dismissArrival()
                 tap(213, 340)
                 check(containsInk(415, 388, 17, 11, YELLOW) && containsInk(521, 388, 17, 11, RED)) {
                     "Enabled offer controls are missing their opposing colored arrows"
                 }
+                assertRenderedText("La squadra Padova ha offerto", Box(391, 323, 238, 14), 12, Face.POSITION,
+                    WHITE, Align.CENTER, background = SHADOW)
+                assertRenderedText("L. 2.488.000.000 per", Box(391, 337, 238, 14), 12, Face.POSITION,
+                    WHITE, Align.CENTER, background = SHADOW)
                 if (!accept) capture("sale-live-bid")
                 tap(if (accept) 455 else 566, 394)
                 capture(if (accept) "sale-bid-accepted" else "sale-bid-refused")
-                assertRenderedText(if (accept) "Angelo PERUZZI ceduto." else "Offerta rifiutata.",
-                    Box(190, 220, 260, 24), 12, Face.COPY, RED, Align.CENTER,
-                    background = PAPER, inkChannel = Color::green)
-                tap(320, 274)
+                val decision = if (accept) "Offerta accettata" else "Offerta rifiutata"
+                assertRenderedText(decision, Box(391, 329, 238, 35), 19, Face.LABEL, WHITE, Align.CENTER,
+                    background = SHADOW, shadow = BLACK)
+                tap(455, 394)
+                tap(566, 394)
+                assertRenderedText(decision, Box(391, 329, 238, 35), 19, Face.LABEL, WHITE, Align.CENTER,
+                    background = SHADOW, shadow = BLACK)
                 tap(579, 452)
+                check(!containsInk(badge.x, badge.y, badge.w, badge.h, YELLOW)) { "Resolved bid left the Hub offer badge" }
                 saveCareer(resultSlot)
                 val saved = (careers.load(resultSlot) as CareerArchiveLoad.Loaded).hub
                 if (accept) {
@@ -401,10 +462,47 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(580, 455)
             dismissArrival()
             saveCareer(slot)
-            check((careers.load(slot) as CareerArchiveLoad.Loaded).hub.fixture.matchday == 2)
+            val resumed = (careers.load(slot) as CareerArchiveLoad.Loaded).hub
+            check(resumed.fixture.matchday == 2)
+            tap(391, 450)
+            assertNewsArticles(resumed, NewsCategory.MARKET)
+            capture("news-market")
+            tap(270, 377)
+            assertNewsArticles(resumed, NewsCategory.SUSPENSIONS)
+            capture("news-suspensions")
+            tap(340, 377)
+            assertNewsArticles(resumed, NewsCategory.INJURIES)
+            capture("news-injuries")
         } finally {
             deleteCareerSlot(slot)
         }
+    }
+
+    private fun assertNewsArticles(turn: CareerTurn.Hub, category: NewsCategory) {
+        val teams = JSONObject(openingData).getJSONArray("teams")
+        fun club(id: Int?): String? = id?.let { teams.getJSONObject(it).getString("name") }
+        val news = turn.news(category).filter { it.isVisible(turn.progress.completedMatchdays) }
+        check(news.isNotEmpty()) { "The pinned report fixture produced no $category news" }
+        val article = news.first()
+        article.articleLines(checkNotNull(club(article.clubId)), club(article.relatedClubId)).forEachIndexed { line, copy ->
+            assertRenderedText(copy, Box(161, 156 + line * 13, 291, 13), 10, Face.POSITION, SHADOW,
+                background = WHITE, stippleColor = PAPER)
+        }
+    }
+
+    fun newsCopy() {
+        val listing = CareerNews(NewsCategory.MARKET, 1, 4, "Dino BAGGIO", amount = 14_117_000_000,
+            marketAction = MarketNewsAction.LISTED)
+        check(listing.articleLines("Parma", null) == listOf(
+            "Nella giornata 1, la squadra Parma", "ha messo in vendita Dino BAGGIO", "per 14.117 milioni"))
+        val suspension = CareerNews(NewsCategory.SUSPENSIONS, 1, 1, "Ferrara", absence = AbsenceCause.RED_CARD,
+            duration = 1)
+        check(suspension.articleLines("Juventus", null) == listOf(
+            "Nella giornata 1, Ferrara della squadra Juventus", "\u00e8 stato squalificato per una partita", "per espulsione"))
+        check(!suspension.isVisible(0) && suspension.isVisible(1) && !listing.copy(matchday = 2).isVisible(1))
+        val injury = CareerNews(NewsCategory.INJURIES, 1, 3, "Chamot", absence = AbsenceCause.INJURY, duration = 2)
+        check(injury.articleLines("Lazio", null) == listOf(
+            "Nella giornata 1, Chamot della squadra Lazio", "si \u00e8 infortunato"))
     }
 
     fun regularFinale() {
@@ -453,6 +551,8 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(380, 452)
             tap(245, 194)
             capture("archive-load")
+            assertLoadArchivePalette()
+            tap(335, 194)
             check(containsInk(199, 273, 151, 13, Color.WHITE)) {
                 "Selecting a populated slot did not display its registration timestamp"
             }
@@ -550,6 +650,7 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             if (tied) {
                 capture("playoff-hub")
                 for (x in listOf(85, 213, 410, 534)) {
+                    check(pixel(x, 340) == DEEP_BLUE) { "A playoff finance or market tile is visible" }
                     tap(x, 340)
                     check(pixel(30, 300) == Color.rgb(16, 105, 142)) { "A disabled playoff tile left the Hub" }
                 }
@@ -733,9 +834,10 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
 
     private fun continueFromLineups() = tap(320, 455)
 
-    private fun dismissArrival() {
+    private fun dismissArrival(leaveMarketNotice: Boolean = false) {
         if (televisionShowing()) tap(425, 333)
         if (lineupNoticeShowing()) tap(320, 274)
+        if (!leaveMarketNotice && pixel(151, 80) == WHITE && newsLamp(152)) tap(442, 379)
     }
 
     private fun televisionShowing() = pixel(350, 161) == Color.rgb(0, 73, 117)
@@ -808,11 +910,17 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         tap(406, 226)
     }
 
-    private fun capture(name: String) {
+    private fun capture(name: String, settled: (Bitmap) -> Boolean = { true }) {
         if (!captureScreens) return
         val directory = root.resolve("visual-review")
         Files.createDirectories(directory)
-        val image = screenshot(name)
+        var ready: Bitmap? = null
+        await {
+            val frame = screenshot(name)
+            if (settled(frame)) ready = frame else frame.recycle()
+            ready != null
+        }
+        val image = checkNotNull(ready)
         try {
             val (left, top) = screen(0, 0)
             val (right, bottom) = screen(640, 480)
@@ -839,6 +947,34 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         }
         check(committed.await(10, TimeUnit.SECONDS)) { "No rendered frame for $name" }
         return checkNotNull(test.uiAutomation.takeScreenshot()) { "Could not capture $name" }
+    }
+
+    private fun assertLoadArchivePalette() {
+        val image = screenshot("load archive palette")
+        try {
+            fun ratio(box: Box, color: Int): Double {
+                val (x0, y0) = screen(box.x, box.y)
+                val (x1, y1) = screen(box.right, box.bottom)
+                val width = x1.roundToInt() - x0.roundToInt()
+                val height = y1.roundToInt() - y0.roundToInt()
+                val pixels = IntArray(width * height)
+                image.getPixels(pixels, 0, width, x0.roundToInt(), y0.roundToInt(), width, height)
+                return pixels.count { it == color }.toDouble() / pixels.size
+            }
+            val occupied = Box(204, 199, 4, 5)
+            val unavailable = Box(324, 199, 4, 5)
+            val action = Box(376, 200, 4, 4)
+            val blue = ratio(occupied, Color.BLUE)
+            val dark = ratio(unavailable, BLACK)
+            val teal = ratio(unavailable, Color.rgb(109, 166, 170))
+            val green = ratio(action, FIELD_GREEN)
+            val pale = ratio(action, PALE)
+            check(listOf(blue, dark, teal, green, pale).all { it in 0.30..0.70 }) {
+                "Unexpected load palette at device scale: blue=$blue, dark=$dark, teal=$teal, green=$green, pale=$pale"
+            }
+        } finally {
+            image.recycle()
+        }
     }
 
     private data class Crest(val clubId: Int, val x: Int, val y: Int, val width: Int, val height: Int)
@@ -951,6 +1087,9 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
         containsInk(251, 186, 26, 18, Color.WHITE)
 
     private fun newsLamp(x: Int) = containsInk(x + 2, 374, 10, 9, Color.rgb(239, 32, 0))
+
+    private fun redInitials(vararg regions: Box) =
+        regions.all { containsInk(it.x, it.y, it.w, it.h, RED) }
 
     private fun containsInk(x: Int, y: Int, width: Int, height: Int, vararg colors: Int): Boolean {
         val (left, top) = screen(x, y)

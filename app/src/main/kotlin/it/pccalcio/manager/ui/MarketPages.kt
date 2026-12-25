@@ -1,6 +1,7 @@
 package it.pccalcio.manager.ui
 
 import it.pccalcio.domain.CareerNews
+import it.pccalcio.domain.AbsenceCause
 import it.pccalcio.domain.Adjustment
 import it.pccalcio.domain.CareerTransfer
 import it.pccalcio.domain.CareerTurn
@@ -101,7 +102,10 @@ internal class SalePage(
     private val hub: CareerTurn.Hub,
     private val initialPlayer: Int? = hub.saleListing?.playerId,
     private val first: Int = 0,
+    private val feedback: SaleFeedback? = null,
 ) : ManagerPage {
+    internal data class SaleFeedback(val accepted: Boolean, val askingPrice: Long)
+
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
         banner(game, hub, clubTone = MARKET_GOLD)
         val roster = hub.squads.roster(hub.manager.clubId).associateBy(SeasonPlayer::position)
@@ -111,23 +115,24 @@ internal class SalePage(
             val item = roster[index + 1]
             val active = item != null && item.id == listing?.playerId
             rosterRow(game, row.copy(w = row.w - 61), index + 1, item, active, statistics = INDIGO, selectedNameInk = YELLOW)
-            val price = if (item != null && item.id == listing?.playerId) listing.askingPrice else item?.transferValue
-            marketValue(row, item, price, active)
+            marketValue(row, item, item?.transferValue, active)
             if (item != null && item.transferValue != null) target(row) {
                 game.show(SalePage(game.opening.career.toggleSaleListing(hub, item.id), initialPlayer, first))
             }
         }
         bevel(Box(359, 91, 19, 376), BLACK)
         bevel(Box(360, 112, 15, 334))
-        arrowControl(Box(360, 94, 15, 16), Direction.UP, first > 0) { game.show(SalePage(hub, initialPlayer, first - 1)) }
+        arrowControl(Box(360, 94, 15, 16), Direction.UP, first > 0) {
+            game.show(SalePage(hub, initialPlayer, first - 1, feedback))
+        }
         arrowControl(Box(360, 448, 15, 16), Direction.DOWN, first + 22 < (roster.keys.maxOrNull() ?: 0)) {
-            game.show(SalePage(hub, initialPlayer, first + 1))
+            game.show(SalePage(hub, initialPlayer, first + 1, feedback))
         }
         marketCard(game, hub, 386, 142)
         marketOfferPanel(Box(386, 197, 247, 90), "Vendita di:")
         fill(Box(393, 245, 234, 35), WORKSPACE)
         text(player?.let(game::playerName).orEmpty(), Box(393, 223, 234, 21), 17, BLACK, Align.CENTER, bold = true)
-        marketAmount(Box(434, 253, 173, 22), listing?.askingPrice, listing != null, listing != null,
+        marketAmount(Box(434, 253, 173, 22), listing?.askingPrice ?: feedback?.askingPrice, listing != null, listing != null,
             keepArrowsVisible = true) { direction ->
             game.show(SalePage(game.opening.career.adjustAskingPrice(hub, direction), initialPlayer, first))
         }
@@ -137,7 +142,15 @@ internal class SalePage(
         checker(Box(389, 370, 242, 48), BLACK, SALE_OFFER_BLUE)
         text("Migliore offerta", Box(389, 298, 242, 23), 19, align = Align.CENTER, bold = true, shadow = BLACK)
         val bid = listing?.bestOffer
-        bid?.let { readout(Box(391, 337, 216, 24), game.club(it.buyer).name, millions(it.price)) }
+        if (bid != null && player != null) {
+            listOf("La squadra ${game.club(bid.buyer).name} ha offerto",
+                "L. ${formatNumber(bid.price)} per", game.playerName(player)).forEachIndexed { line, copy ->
+                text(copy, Box(391, 323 + line * 14, 238, 14), 12, align = Align.CENTER, face = Face.POSITION)
+            }
+        } else if (feedback != null) {
+            text(if (feedback.accepted) "Offerta accettata" else "Offerta rifiutata",
+                Box(391, 329, 238, 35), 19, align = Align.CENTER, bold = true, shadow = BLACK)
+        }
         bidControl(Box(408, 380, 88, 28), "Accetta", bid != null, accepts = true) {
             resolve(game, accepted = true)
         }
@@ -145,7 +158,7 @@ internal class SalePage(
             resolve(game, accepted = false)
         }
         foreignLegend(389, 447)
-        footerControl(Box(547, 438, 73, 28), "Ritorna", FooterIcon.BACK, accentInitial = true) { back(game) }
+        returnButton { back(game) }
     }
 
     private fun RetroCanvas.bidControl(box: Box, caption: String, enabled: Boolean, accepts: Boolean, action: () -> Unit) {
@@ -160,13 +173,13 @@ internal class SalePage(
     }
 
     private fun resolve(game: ManagerGameView, accepted: Boolean) {
-        val (next, message) = when (val result = game.opening.career.resolveSale(hub, accepted)) {
-            is CareerTransfer.Accepted -> SalePage(result.hub) to "${result.record.player.name.orEmpty().displayPlayerGlyphs()} ceduto."
-            is CareerTransfer.Declined -> SalePage(result.hub, initialPlayer, first) to "Offerta rifiutata."
-            is CareerTransfer.Offered -> SalePage(result.hub, initialPlayer, first) to "Offerta registrata."
-            is CareerTransfer.Rejected -> this to result.issue.copyText()
+        val askingPrice = checkNotNull(hub.saleListing).askingPrice
+        when (val result = game.opening.career.resolveSale(hub, accepted)) {
+            is CareerTransfer.Accepted -> game.show(SalePage(result.hub, feedback = SaleFeedback(true, askingPrice)))
+            is CareerTransfer.Declined -> game.show(SalePage(result.hub, initialPlayer, first, SaleFeedback(false, askingPrice)))
+            is CareerTransfer.Offered -> game.message(SalePage(result.hub, initialPlayer, first), "Calciomercato", "Offerta registrata.")
+            is CareerTransfer.Rejected -> game.message(this, "Calciomercato", result.issue.copyText())
         }
-        game.message(next, "Calciomercato", message)
     }
 
     override fun back(game: ManagerGameView) {
@@ -299,32 +312,35 @@ internal class NewsPage(
         text("News", Box(370, 87, 112, 40), 36, FIELD_GREEN, face = Face.WORDMARK, shadow = PAPER, outline = DARK_GREEN)
         checker(Box(164, 127, 231, 2), DEEP_BLUE, SKY)
         text("giornata ${hub.fixture.matchday}", Box(165, 129, 100, 18), 12, SHADOW, face = Face.TILE)
-        val articles = hub.news(filter)
+        val incoming = hub.incomingOfferArticle().takeIf { filter == NewsCategory.MARKET }
+        val articles = hub.news(filter).filter { it.isVisible(hub.progress.completedMatchdays) }
+            .sortedBy { it != incoming }
         val visible = 5
         frame(Box(153, 151, 328, 203), WHITE, SKY)
         repeat(visible) { offset ->
             val news = articles.getOrNull(first + offset) ?: return@repeat
-            val lines = news.copyText(game)
+            val lines = news.articleLines(game.club(news.clubId).name, news.relatedClubId?.let { game.club(it).name })
             val y = 156 + offset * 39
-            val ink = if (news.marketAction == MarketNewsAction.PURCHASED && news.clubId == hub.manager.clubId)
+            val ink = if (news == incoming || news.marketAction == MarketNewsAction.PURCHASED && news.clubId == hub.manager.clubId)
                 DARK_GREEN else SHADOW
             if (offset % 2 == 0) checker(Box(160, y, 296, 39), WHITE, PAPER)
-            text(lines.first, Box(161, y, 291, 13), 12, ink, face = Face.POSITION, ellipsize = true)
-            text(lines.second, Box(161, y + 13, 291, 13), 12, ink, face = Face.POSITION, ellipsize = true)
+            lines.forEachIndexed { line, copy ->
+                text(copy, Box(161, y + line * 13, 291, 13), 10, ink, face = Face.POSITION, ellipsize = true)
+            }
         }
         fill(Box(457, 153, 23, 201), WORKSPACE)
         fill(Box(459, 154, 19, 199), BLACK)
         bevel(Box(460, 172, 17, 162))
-        arrowControl(Box(460, 155, 17, 17), Direction.UP, first > 0) {
+        arrowControl(Box(460, 155, 17, 17), Direction.UP, first > 0, alwaysShowArrow = true) {
             game.show(NewsPage(hub, filter, first - 1))
         }
-        arrowControl(Box(460, 335, 17, 17), Direction.DOWN, first + visible < articles.size) {
+        arrowControl(Box(460, 335, 17, 17), Direction.DOWN, first + visible < articles.size, alwaysShowArrow = true) {
             game.show(NewsPage(hub, filter, first + 1))
         }
         listOf("Mercato", "Squalifiche", "Infortuni").zip(NewsCategory.entries).forEachIndexed { index, (title, category) ->
             val box = Box(152 + index * 76, 370, 69, 15)
             val active = filter == category
-            frame(box, if (isPressed(box)) DEEP_BLUE else 0xFF6DA6AA.toInt(), PALE)
+            frame(box, if (isPressed(box)) DEEP_BLUE else SKY, PALE)
             oval(Box(box.x + 3, box.y + 4, 9, 9), if (active) RED else BLACK)
             oval(Box(box.x + 5, box.y + 5, 4, 4), if (active) 0xFFFFB63A.toInt() else SKY)
             text(title, Box(box.x + 15, box.y, 52, 15), 10, align = Align.CENTER, face = Face.POSITION)
@@ -332,29 +348,65 @@ internal class NewsPage(
                 game.show(NewsPage(hub, category))
             }
         }
-        button(Box(407, 369, 74, 20), "Ritorna") { back(game) }
+        button(Box(407, 369, 74, 20), "Ritorna", accentInitial = true) { back(game) }
     }
 
     override fun back(game: ManagerGameView) = game.hub(hub)
 }
 
-private fun CareerNews.copyText(game: ManagerGameView): Pair<String, String> {
-    val club = game.club(clubId).name
-    val other = relatedClubId?.let { game.club(it).name }.orEmpty()
-    val value = amount?.let(::lire).orEmpty()
-    val action = when (category) {
-        NewsCategory.SUSPENSIONS -> "Squalificato per ${duration ?: 1} giorn."
-        NewsCategory.INJURIES -> "Infortunato per ${duration ?: 1} giorn."
-        NewsCategory.MARKET -> when (marketAction) {
-            MarketNewsAction.PURCHASED -> "Acquisto da $other per $value"
-            MarketNewsAction.BID_PLACED -> "Offerta a $other: $value"
-            MarketNewsAction.BID_ACCEPTED -> "Cessione a $other per $value"
-            MarketNewsAction.BID_REJECTED -> "Offerta di $other rifiutata"
-            MarketNewsAction.LISTED -> "In vendita per $value"
-            null -> value
+internal fun CareerNews.isVisible(publishedDay: Int): Boolean =
+    matchday <= publishedDay || (category == NewsCategory.MARKET &&
+        (matchday == 1 || marketAction != null && marketAction != MarketNewsAction.LISTED))
+
+internal fun CareerTurn.Hub.incomingOfferArticle(): CareerNews? {
+    val listing = saleListing ?: return null
+    val offer = listing.bestOffer ?: return null
+    val player = squads.roster(manager.clubId).firstOrNull { it.id == listing.playerId } ?: return null
+    return news(NewsCategory.MARKET).lastOrNull {
+        it.marketAction == MarketNewsAction.BID_PLACED && it.relatedClubId == manager.clubId &&
+            it.clubId == offer.buyer && it.amount == offer.price && it.playerName == player.name
+    }
+}
+
+internal fun CareerNews.articleLines(club: String, other: String?): List<String> = buildList {
+    val player = playerName.orEmpty().displayPlayerGlyphs()
+    val day = "Nella giornata $matchday,"
+    when (category) {
+        NewsCategory.SUSPENSIONS -> {
+            add("$day $player della squadra $club")
+            val matches = when (duration) {
+                null -> ""
+                1 -> " per una partita"
+                else -> " per $duration partite"
+            }
+            add("\u00e8 stato squalificato$matches")
+            when (absence) {
+                AbsenceCause.RED_CARD, AbsenceCause.DOUBLE_YELLOW -> add("per espulsione")
+                AbsenceCause.ACCUMULATED_YELLOWS -> add("per somma di ammonizioni")
+                else -> Unit
+            }
+        }
+        NewsCategory.INJURIES -> {
+            add("$day $player della squadra $club")
+            // The saved news record does not distinguish match injuries from training injuries.
+            add("si \u00e8 infortunato")
+        }
+        NewsCategory.MARKET -> {
+            add("$day la squadra $club")
+            val action = when (marketAction) {
+                MarketNewsAction.PURCHASED -> "ha comprato $player"
+                MarketNewsAction.BID_PLACED -> "ha effettuato un'offerta per $player"
+                MarketNewsAction.BID_ACCEPTED -> "ha ceduto $player"
+                MarketNewsAction.BID_REJECTED -> "ha rifiutato l'offerta${other?.let { " di $it" }.orEmpty()} per $player"
+                MarketNewsAction.LISTED -> "ha messo in vendita $player"
+                null -> player
+            }
+            add(action)
+            if (marketAction != MarketNewsAction.BID_REJECTED) {
+                amount?.let { add("per ${formatNumber(it / 1_000_000L)} milioni") }
+            }
         }
     }
-    return "$club - ${playerName.orEmpty().displayPlayerGlyphs()}" to action
 }
 
 internal fun ManagerGameView.message(returnTo: ManagerPage, title: String, message: String) {

@@ -13,6 +13,7 @@ import it.pccalcio.domain.TacticalCorner
 import it.pccalcio.domain.TacticalPhase
 import it.pccalcio.domain.TacticalZone
 import it.pccalcio.domain.TrainingArea
+import it.pccalcio.manager.R
 import java.io.IOException
 import kotlin.math.floor
 
@@ -90,18 +91,28 @@ internal class TacticsPage(
         val b = art.box(key)
         val inset = if (icon) 23 else 3
         spriteControl(b, art.hit(key), "$id.primary", "$id.alternate", label,
-            Box(b.x + inset, b.y + 1, b.w - inset - 4, b.h - 4), enabled, click)
+            Box(b.x + inset, b.y + 1, b.w - inset - 4, b.h - 4), enabled, accentInitial = true, click = click)
     }
 
     private fun RetroCanvas.drawTraining(game: ManagerGameView) {
         val art = game.tacticsArt
         val focus = editor.training
         bevel(art.box("training"), WHITE)
-        image("tattiche.training.icon", Box(9, 355, 35, 34))
-        frame(Box(45, 355, 251, 17), BLUE)
-        text("Allenamento specifico", Box(45, 355, 251, 17), 13, align = Align.CENTER, bold = true)
+        val ball = game.illustration(R.drawable.manager_training_ball)
+        fill(Box(9, 355, 35, 34), SKY)
+        polygon(FIELD_GREEN, 9 to 374, 44 to 368, 43 to 389, 9 to 389)
+        oval(Box(11, 360, 22, 20), DARK_GREEN)
+        drawable(ball, Box(10, 356, 21, 21))
+        oval(Box(24, 378, 19, 8), 0xFF56751A.toInt())
+        polygon(0xFFF8F2DE.toInt(), 34 to 357, 43 to 381, 25 to 381, outline = SHADOW)
+        polygon(RED, 31 to 366, 37 to 365, 38 to 369, 30 to 370)
+        polygon(RED, 28 to 374, 40 to 372, 41 to 376, 27 to 377)
+        checker(Box(45, 355, 251, 17), BLUE, 0xFF0000FF.toInt())
+        text("Allenamento specifico", Box(45, 355, 251, 16), 13, align = Align.CENTER, bold = true, shadow = BLUE)
         frame(Box(45, 373, 252, 17), BLUE)
-        fill(Box(47, 375, (focus.defence + focus.midfield + focus.attack) * 233 / 75, 13), RED)
+        val total = (focus.defence + focus.midfield + focus.attack) * 233 / 75
+        fill(Box(47, 375, total, 13), 0xFFF00000.toInt())
+        drawable(ball, Box(41 + total, 374, 15, 15))
         frame(Box(8, 391, 290, 60), PAPER)
         shade(Box(107, 394, 101, 56), WORKSPACE)
         val columns = listOf(
@@ -111,21 +122,22 @@ internal class TacticsPage(
         )
         columns.forEach { column ->
             val label = Box(column.x, 451, column.width, 16)
-            fill(label, if (column.area == TrainingArea.MIDFIELD) BLUE else SKY)
-            text(column.label, label, 12, align = Align.CENTER, bold = true)
+            fill(label, SKY)
+            if (column.area == TrainingArea.MIDFIELD) shade(label, BLUE)
+            text(column.label, label, 12, align = Align.CENTER, face = Face.ROLE, shadow = BLUE)
             val meter = Box(column.meterX, 397, 17, 52)
             frame(meter, BLUE)
             val height = 23 + column.value - 25
             val y = meter.bottom - 1 - height
             fill(Box(meter.x + 2, y, meter.w - 4, height), YELLOW)
-            oval(Box(meter.x - 1, y - 9, 19, 19), BLACK)
-            oval(Box(meter.x, y - 8, 17, 17), WHITE)
-            text(column.value.toString(), Box(meter.x, y - 8, 17, 17), 11, BLACK, Align.CENTER, face = Face.FIGURE)
+            drawable(ball, Box(meter.x - 1, y - 10, 19, 19))
             listOf(1 to "Increase", -1 to "Decrease").forEach { (direction, suffix) ->
                 val id = "training${column.key}$suffix"
                 val sprite = "control.arrow.${if (direction > 0) "up" else "down"}"
                 spriteControl(art.box(id), art.hit(id), "$sprite.normal", "$sprite.alternate", "", art.box(id),
-                    focus.adjust(column.area, direction) != focus) { edit(game) { adjustTraining(column.area, direction) } }
+                    enabled = focus.adjust(column.area, direction) != focus, maskDisabled = false) {
+                    edit(game) { adjustTraining(column.area, direction) }
+                }
             }
         }
     }
@@ -190,14 +202,20 @@ internal class TacticsPage(
         val name = editor.current.name
         try {
             when (game.tacticsArchive.save(session.draftForArchive(), overwrite)) {
-                is TacticArchiveWrite.Saved -> message(game, "La tattica $name e stata memorizzata.")
+                is TacticArchiveWrite.Saved -> message(game, "La tattica $name \u00e8 stata memorizzata.", name)
                 is TacticArchiveWrite.ConfirmOverwrite -> game.show(OverlayPage(this) { ui, _ ->
                     ui.modal(Box(208, 148, 224, 184), "MEMORIZZAZIONE TATTICA")
-                    ui.text("ATTENZIONE!", Box(229, 185, 183, 17), 14, RED, Align.CENTER, bold = true)
-                    ui.text("La tattica $name esiste gia.", Box(218, 211, 204, 24), 12, BLACK, Align.CENTER)
-                    ui.text("Sovrascrivere la tattica?", Box(218, 248, 204, 24), 12, BLACK, Align.CENTER)
-                    ui.button(Box(227, 302, 60, 22), "No") { game.show(this) }
-                    ui.button(Box(355, 302, 60, 22), "Si") { save(game, overwrite = true) }
+                    ui.text("ATTENZIONE! La tattica", Box(238, 186, 181, 16), 11, BLACK, face = Face.POSITION,
+                        emphasis = 0..10)
+                    ui.text(name, Box(238, 200, 181, 16), 11, DARK_GREEN, face = Face.POSITION, ellipsize = true)
+                    ui.text("esiste gi\u00e0.", Box(238, 214, 181, 16), 11, BLACK, face = Face.POSITION)
+                    ui.text("Seleziona:", Box(238, 242, 181, 16), 11, BLACK, face = Face.POSITION)
+                    ui.text("\u00b7 SI Per sovrascrivere la tattica", Box(238, 256, 181, 16), 11, BLACK,
+                        face = Face.POSITION, emphasis = 2..3)
+                    ui.text("\u00b7 NO Per cancellare la operazione", Box(238, 270, 181, 16), 11, BLACK,
+                        face = Face.POSITION, emphasis = 2..3)
+                    ui.button(Box(227, 302, 60, 22), "No", accentInitial = true) { game.show(this) }
+                    ui.button(Box(355, 302, 60, 22), "S\u00ec", accentInitial = true) { save(game, overwrite = true) }
                 })
                 TacticArchiveWrite.Full -> message(game, "Archivio tattiche pieno.")
             }
@@ -206,10 +224,11 @@ internal class TacticsPage(
         }
     }
 
-    private fun message(game: ManagerGameView, message: String) = game.show(OverlayPage(this) { ui, _ ->
+    private fun message(game: ManagerGameView, message: String, name: String? = null) = game.show(OverlayPage(this) { ui, _ ->
         ui.modal(Box(176, 191, 289, 101), "PC Calcio v1.0")
-        ui.text(message, Box(190, 222, 260, 24), 12, BLACK, Align.CENTER)
-        ui.button(Box(299, 260, 44, 22), "Ok") { game.show(this) }
+        ui.text(message, Box(190, 223, 260, 24), 11, BLACK, Align.CENTER, face = Face.POSITION,
+            emphasis = name?.let { message.indexOf(it) until message.indexOf(it) + it.length }, emphasisColor = DARK_GREEN)
+        ui.button(Box(299, 260, 44, 22), "Ok", accentInitial = true) { game.show(this) }
     })
 
     private fun edit(game: ManagerGameView, change: TacticEditor.() -> TacticEditor) =
@@ -255,8 +274,10 @@ internal class TacticsPage(
             val entry = selected?.let(entries::get) as? TacticArchiveEntry.Saved
             frame(Box(148, 340, 235, 44), SKY)
             entry?.let { text(it.tactic.tactic.name, Box(150, 342, 231, 40), 15, BLACK, Align.CENTER, bold = true) }
-            button(Box(404, 340, 80, 22), "Carica", entry != null) { parent.edit(game) { load(checkNotNull(entry).tactic) } }
-            button(Box(404, 364, 80, 22), "Annulla") { back(game) }
+            button(Box(404, 340, 80, 22), "Carica", entry != null, color = FIELD_GREEN, accentInitial = true,
+                stippleColor = PALE) { parent.edit(game) { load(checkNotNull(entry).tactic) } }
+            button(Box(404, 364, 80, 22), "Annulla", color = FIELD_GREEN, accentInitial = true,
+                stippleColor = PALE) { back(game) }
         }
 
         override fun back(game: ManagerGameView) = game.show(parent)

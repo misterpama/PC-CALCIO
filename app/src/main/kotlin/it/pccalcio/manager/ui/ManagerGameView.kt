@@ -157,9 +157,15 @@ class ManagerGameView(private val activity: Activity) : View(activity) {
 
     internal fun arrive(arrival: ManagerFlow.Arrival, lastTurn: CareerTurn.Hub? = null) {
         show(when (arrival) {
-            is ManagerFlow.Hub -> HubPage(arrival)
-            is ManagerFlow.TelevisionNotice -> TelevisionPage(arrival)
-            is ManagerFlow.DefectionsNotice -> NoticePage(arrival.turn) { arrive(arrival.acknowledge()) }
+            is ManagerFlow.Hub -> {
+                val turn = arrival.turn
+                val newOffer = !turn.isPlayoff && lastTurn != null &&
+                    (lastTurn.manager != turn.manager || lastTurn.saleListing != turn.saleListing) &&
+                    turn.incomingOfferArticle()?.matchday == turn.progress.completedMatchdays
+                if (newOffer) NewsPage(turn) else HubPage(arrival)
+            }
+            is ManagerFlow.TelevisionNotice -> TelevisionPage(arrival) { arrive(arrival.acknowledge(), lastTurn) }
+            is ManagerFlow.DefectionsNotice -> NoticePage(arrival.turn) { arrive(arrival.acknowledge(), lastTurn) }
             is ManagerFlow.PlayoffNotice -> PenaltiesPage(arrival, playoffReport(arrival.acknowledge(), lastTurn))
             is ManagerFlow.PlayoffMatchReport -> playoffReport(arrival, lastTurn)
             is ManagerFlow.FinalMenu -> FinalePage(arrival, lastTurn)

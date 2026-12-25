@@ -90,7 +90,7 @@ internal enum class FooterIcon { BACK, FORWARD, LOAD, SAVE, MENU, NEWS, PLAY, HA
 
 internal fun RetroCanvas.footerControl(
     box: Box, caption: String, icon: FooterIcon, enabled: Boolean = true, hit: Box = box,
-    iconColor: Int = FIELD_GREEN, accentInitial: Boolean = false, activate: () -> Unit,
+    iconColor: Int = FIELD_GREEN, activate: () -> Unit,
 ) {
     if (isPressed(hit) && enabled) frame(box, WORKSPACE) else bevel(box)
     val x = box.x
@@ -124,7 +124,7 @@ internal fun RetroCanvas.footerControl(
         }
     }
     text(caption, Box(x + 24, y + 2, box.w - 26, box.h - 4), 12, BLACK, Align.CENTER, bold = true,
-        emphasis = (0..0).takeIf { accentInitial })
+        emphasis = 0..0)
     if (enabled) target(hit, activate) else shade(box.inset(1), SHADOW)
 }
 

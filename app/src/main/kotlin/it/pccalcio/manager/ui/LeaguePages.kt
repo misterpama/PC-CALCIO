@@ -15,14 +15,14 @@ internal class ResultsPage(private val hub: CareerTurn.Hub, private val results:
         fill(Box(63, 158, 437, 262), SHADOW)
         fill(Box(61, 156, 437, 262), BLACK)
         fill(Box(62, 157, 435, 26), DARK_GREEN)
-        text("PARTITE DELLA GIORNATA", Box(89, 157, 316, 26), 17, face = Face.HEADING)
+        text("PARTITE DELLA GIORNATA", Box(87, 157, 318, 26), 18, face = Face.HEADING, scaleX = 1.12f)
         val day = Box(430, 161, 41, 18)
         checker(day, BLACK, 0xFF1071AA.toInt())
         text(results.matchday.toString(), day, 17, YELLOW, Align.CENTER, face = Face.MATCHDAY)
-        arrowControl(Box(409, 160, 19, 20), Direction.LEFT, results.canGoBack) {
+        resultsArrow(Box(409, 160, 19, 20), left = true, enabled = results.canGoBack) {
             game.show(ResultsPage(hub, results.move(Adjustment.DECREASE)))
         }
-        arrowControl(Box(473, 160, 19, 20), Direction.RIGHT, results.canGoForward) {
+        resultsArrow(Box(473, 160, 19, 20), left = false, enabled = results.canGoForward) {
             game.show(ResultsPage(hub, results.move(Adjustment.INCREASE)))
         }
         results.rows().forEachIndexed { index, row ->
@@ -33,7 +33,7 @@ internal class ResultsPage(private val hub: CareerTurn.Hub, private val results:
                 if (row.managed) checker(box, blue, 0xFF0000FF.toInt())
                 else fill(box, if (index % 2 == 0) 0xFF00559A.toInt() else blue)
                 text(game.club(club).name, Box(box.x + 12, y, 158, 25), 16,
-                    if (row.managed) YELLOW else PAPER, Align.RIGHT, bold = true, shadow = BLACK)
+                    if (row.managed) YELLOW else PAPER, Align.RIGHT, bold = true, shadow = BLACK, scaleX = 1.12f)
             }
             listOf(row.score?.home, row.score?.away).forEachIndexed { side, score ->
                 val cell = Box(249 + side * 218, y, 30, 25)
@@ -46,6 +46,20 @@ internal class ResultsPage(private val hub: CareerTurn.Hub, private val results:
     }
 
     override fun back(game: ManagerGameView) = game.hub(hub)
+}
+
+private fun RetroCanvas.resultsArrow(box: Box, left: Boolean, enabled: Boolean, move: () -> Unit) {
+    val down = enabled && isPressed(box)
+    frame(box, if (down) WORKSPACE else PAPER, SHADOW)
+    if (!down) {
+        fill(Box(box.x + 1, box.y + 1, box.w - 2, 1), WHITE)
+        fill(Box(box.x + 1, box.y + 1, 1, box.h - 2), WHITE)
+    }
+    val center = box.x + box.w / 2
+    val direction = if (left) -1 else 1
+    polygon(SHADOW, *arrayOf(5 to 9, -1 to 4, -1 to 7, -5 to 7, -5 to 12, -1 to 12, -1 to 15)
+        .map { (x, y) -> center + direction * x to box.y + y }.toTypedArray())
+    if (enabled) target(box, move)
 }
 
 internal class StandingsPage(private val hub: CareerTurn.Hub) : ManagerPage {

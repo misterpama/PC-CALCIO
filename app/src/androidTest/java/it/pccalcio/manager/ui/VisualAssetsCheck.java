@@ -66,8 +66,10 @@ public final class VisualAssetsCheck extends Instrumentation {
                     yield "; accept and refuse the same live bid from a prepared archive";
                 }
                 case "regular-report" -> {
-                    new ManagerTouchCheck(this, captureScreens).regularReport();
-                    yield "; Brescia–Juventus 3–3, rendered venue figures and match continuation";
+                    ManagerTouchCheck touch = new ManagerTouchCheck(this, captureScreens);
+                    touch.newsCopy();
+                    touch.regularReport();
+                    yield "; Brescia–Juventus 3–3, venue figures, and live news articles";
                 }
                 case "regular-finale" -> {
                     new ManagerTouchCheck(this, captureScreens).regularFinale();

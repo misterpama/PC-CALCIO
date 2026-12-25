@@ -61,6 +61,10 @@ internal class RetroCanvas(
     val targets: MutableList<Target>,
     private val pressed: Box?,
 ) {
+    init {
+        shape.isFilterBitmap = false
+    }
+
     fun fill(b: Box, color: Int) {
         shape.color = color
         canvas.drawRect(b.x.toFloat(), b.y.toFloat(), b.right.toFloat(), b.bottom.toFloat(), shape)
@@ -76,9 +80,14 @@ internal class RetroCanvas(
         canvas.drawOval(b.rect(), shape)
     }
 
-    fun shade(b: Box, color: Int) {
+    fun shade(b: Box, color: Int, alternatePhase: Boolean = false) {
         shape.shader = stipple(color)
-        fill(b, WHITE)
+        if (alternatePhase) savedClip(b) {
+            val saved = canvas.save()
+            canvas.translate(1f, 0f)
+            fill(b.copy(x = b.x - 1), WHITE)
+            canvas.restoreToCount(saved)
+        } else fill(b, WHITE)
         shape.shader = null
     }
 
@@ -224,25 +233,26 @@ internal class RetroCanvas(
 
     fun button(
         b: Box, text: String, enabled: Boolean = true, color: Int = PAPER, hit: Box = b,
-        icon: String? = null, click: () -> Unit,
+        icon: String? = null, accentInitial: Boolean = false, stippleColor: Int? = null, click: () -> Unit,
     ) {
         val down = enabled && hit == pressed
         if (down) frame(b, 0xFFABABAB.toInt()) else bevel(b, color)
+        stippleColor?.let { shade(b.inset(2), it) }
         icon?.let { image(it, Box(b.x + 4, b.y + (b.h - 19) / 2, 19, 19)) }
-        if (!enabled) shade(b.inset(2), WORKSPACE)
+        if (!enabled && !accentInitial) shade(b.inset(2), WORKSPACE)
         val caption = if (icon == null) b.inset(2) else Box(b.x + 23, b.y + 2, b.w - 25, b.h - 4)
-        text(text, caption, 12, if (enabled) BLACK else SHADOW, Align.CENTER, bold = true)
-        if (enabled) target(hit, click)
+        text(text, caption, 12, if (enabled || accentInitial) BLACK else SHADOW, Align.CENTER, bold = true,
+            emphasis = (0..0).takeIf { accentInitial })
+        if (enabled) target(hit, click) else if (accentInitial) shade(b.inset(1), SHADOW)
     }
 
     fun spriteControl(
         b: Box, hit: Box, normal: String, alternate: String, label: String, caption: Box,
-        enabled: Boolean = true, click: () -> Unit,
+        enabled: Boolean = true, accentInitial: Boolean = false, maskDisabled: Boolean = true, click: () -> Unit,
     ) {
         image(if (enabled && hit == pressed) alternate else normal, b)
-        if (!enabled) shade(b.inset(1), SHADOW)
-        text(label, caption, 14, if (enabled) BLACK else SHADOW, Align.CENTER, face = Face.LABEL)
-        if (enabled) target(hit, click)
+        text(label, caption, 14, BLACK, Align.CENTER, face = Face.LABEL, emphasis = (0..0).takeIf { accentInitial })
+        if (enabled) target(hit, click) else if (maskDisabled) shade(b.inset(1), SHADOW)
     }
 
     fun panel(b: Box, title: String) {
