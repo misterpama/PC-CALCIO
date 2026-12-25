@@ -234,13 +234,41 @@ class ManagerTouchCheck(private val test: Instrumentation, private val captureSc
             tap(338, 158)
             check(pixel(501, 411) == Color.BLACK) { "Formazione populated details before selection" }
             capture("formation")
-            tap(75, 254)
+            val formationPitch = Box(321, 127, 302, 182)
+            val defenceInk = 0xFFFFA620.toInt()
+            tap(75, 254) // A: starter 11.
             check(pixel(501, 411) == Color.rgb(255, 227, 32)) { "Selecting a starter did not populate the rating bars" }
-            if (captureScreens) {
-                tap(75, 320)
-                capture("formation-selected")
-                tap(75, 254)
+            val forwardCell = bought.tactic.matrix.position(11, TacticalPhase.DEFENCE)
+            check(containsInk(322 + 20 * forwardCell.x, 128 + 20 * forwardCell.y, 20, 20, defenceInk)) {
+                "Selecting a starter did not show his tactical position on the formation pitch"
             }
+            capture("formation-starter-position")
+            tap(75, 320) // B: reserve 14.
+            check(!containsInk(formationPitch.x, formationPitch.y, formationPitch.w, formationPitch.h, defenceInk)) {
+                "A player moved to the reserves still has a pitch marker"
+            }
+            capture("formation-selected")
+            tap(75, 110) // C: starts a new pair, without swapping with A or B.
+            check(pixel(151, 104) == SKY &&
+                containsInk(342, 268, 20, 20, defenceInk) && containsInk(602, 148, 20, 20, YELLOW)) {
+                "The first touch after a swap did not select the next player and show his current tactics"
+            }
+            capture("formation-new-pair")
+            tap(75, 288) // D: reserve 12, completes the second pair.
+            tap(579, 452)
+            saveCareer(0)
+            val afterPairs = (careers.load(0) as CareerArchiveLoad.Loaded).hub
+            val rosterBefore = bought.squads.roster(1).associate { it.position to it.id }
+            val rosterAfter = afterPairs.squads.roster(1).associate { it.position to it.id }
+            check(rosterAfter == rosterBefore + mapOf(11 to rosterBefore.getValue(14), 14 to rosterBefore.getValue(11),
+                2 to rosterBefore.getValue(12), 12 to rosterBefore.getValue(2))) {
+                "Formazione did not save exactly two independent swaps"
+            }
+            tap(338, 158)
+            tap(75, 254)
+            tap(75, 320)
+            tap(75, 110)
+            tap(75, 288)
             tap(579, 452)
             tap(548, 158)
             capture("opponents")

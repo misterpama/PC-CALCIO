@@ -6,18 +6,21 @@ import it.pccalcio.domain.FormationIssue
 import it.pccalcio.domain.OpponentInspection
 import it.pccalcio.domain.OpponentSide
 import it.pccalcio.domain.SeasonPlayer
+import it.pccalcio.domain.TacticalPhase
 import it.pccalcio.domain.TacticalZone
 
 internal class FormationPage(
     private val hub: CareerTurn.Hub,
-    private val selected: Int? = null,
+    private val selection: Selection? = null,
     private val firstReserve: Int = 0,
 ) : ManagerPage {
+    data class Selection(val playerId: Int, val pendingSwap: Boolean)
+
     override fun draw(ui: RetroCanvas, game: ManagerGameView) = with(ui) {
         banner(game, hub)
         val lineup = hub.squads.roster(hub.manager.clubId).sortedBy(SeasonPlayer::position)
         val players = lineup.associateBy(SeasonPlayer::position)
-        val detail = selected?.let { id -> lineup.firstOrNull { it.id == id } }
+        val detail = selection?.let { choice -> lineup.firstOrNull { it.id == choice.playerId } }
         val lastReserve = lineup.lastOrNull()?.position ?: 0
         bevel(Box(8, 64, 292, 298), WHITE)
         bevel(Box(8, 361, 312, 101), WHITE)
@@ -35,10 +38,10 @@ internal class FormationPage(
         frame(Box(299, 378, 19, 82), PAPER)
         frame(Box(300, 397, 17, 42), WORKSPACE, SHADOW)
         arrowControl(Box(300, 379, 17, 18), Direction.UP, firstReserve > 0) {
-            game.show(FormationPage(hub, selected, firstReserve - 1))
+            game.show(FormationPage(hub, selection, firstReserve - 1))
         }
         arrowControl(Box(300, 440, 17, 18), Direction.DOWN, firstReserve + 21 < lastReserve) {
-            game.show(FormationPage(hub, selected, firstReserve + 1))
+            game.show(FormationPage(hub, selection, firstReserve + 1))
         }
         oval(Box(328, 449, 4, 4), RED)
         text("Stranieri", Box(337, 442, 60, 18), 13, bold = true)
@@ -48,7 +51,18 @@ internal class FormationPage(
         val average = starters.takeIf(List<SeasonPlayer>::isNotEmpty)?.map(SeasonPlayer::rating)?.average()?.toInt()
         squadAverage(Box(353, 100, 236, 18), average)
         fill(Box(318, 126, 309, 187), SHADOW)
-        image("tattiche.pitch", Box(321, 127, 302, 182))
+        val pitch = Box(321, 127, 302, 182)
+        image("tattiche.pitch", pitch)
+        val starter = detail?.position?.takeIf { it in 1..11 }
+        if (starter != null) {
+            val matrix = hub.tactic.matrix
+            val defence = matrix.position(starter, TacticalPhase.DEFENCE)
+            val attack = matrix.position(starter, TacticalPhase.ATTACK)
+            savedClip(pitch) {
+                marker(starter, markerBox(pitch, defence.x, defence.y, false), attack = false)
+                if (attack != defence) marker(starter, markerBox(pitch, attack.x, attack.y, true), attack = true)
+            }
+        }
         formationDetail(game, detail)
         returnButton(Box(542, 440, 73, 25)) { back(game) }
     }
@@ -82,15 +96,18 @@ internal class FormationPage(
     }
 
     private fun RetroCanvas.formationRow(game: ManagerGameView, box: Box, slot: Int, player: SeasonPlayer?) {
-        rosterRow(game, box, slot, player, player != null && player.id == selected)
+        val picked = selection?.takeIf(Selection::pendingSwap)?.playerId
+        rosterRow(game, box, slot, player, player != null && player.id == picked)
         if (player != null) target(box) {
-            if (selected == null || selected == player.id) {
-                game.show(FormationPage(hub, player.id.takeUnless { it == selected }, firstReserve))
-            } else when (val swap = game.opening.career.swapPositions(hub, selected, player.id)) {
-                is CareerSwap.Accepted -> game.show(FormationPage(swap.hub, selected = selected, firstReserve = firstReserve))
-                is CareerSwap.Rejected -> game.show(OverlayPage(this@FormationPage) { canvas, _ ->
-                    canvas.acknowledgement("Formazione", swap.issue.copyText()) { game.show(this@FormationPage) }
-                })
+            when (picked) {
+                null -> game.show(FormationPage(hub, Selection(player.id, pendingSwap = true), firstReserve))
+                player.id -> game.show(FormationPage(hub, firstReserve = firstReserve))
+                else -> when (val swap = game.opening.career.swapPositions(hub, picked, player.id)) {
+                    is CareerSwap.Accepted -> game.show(FormationPage(swap.hub, Selection(picked, pendingSwap = false), firstReserve))
+                    is CareerSwap.Rejected -> game.show(OverlayPage(this@FormationPage) { canvas, _ ->
+                        canvas.acknowledgement("Formazione", swap.issue.copyText()) { game.show(this@FormationPage) }
+                    })
+                }
             }
         }
     }
@@ -134,7 +151,7 @@ internal class OpponentsPage(
                 listOf(it.pitchDefence, it.pitchAttack).forEachIndexed { index, cell ->
                     val attack = index == 1
                     if (attack && it.pitchAttack == it.pitchDefence) return@forEachIndexed
-                    val box = markerBox(cell.column.coerceIn(0, 14), cell.row.coerceIn(0, 8), attack)
+                    val box = markerBox(pitch, cell.column, cell.row, attack)
                     if (reverse) {
                         val x = box.x + box.w / 2
                         val y = box.y + box.h / 2

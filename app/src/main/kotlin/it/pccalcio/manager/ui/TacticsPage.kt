@@ -154,7 +154,7 @@ internal class TacticsPage(
                 phases.forEach { phase ->
                     val position = matrix.position(slot, phase)
                     val attack = phase == TacticalPhase.ATTACK
-                    val marker = markerBox(position.x.coerceIn(0, 14), position.y.coerceIn(0, 8), attack)
+                    val marker = markerBox(pitch, position.x, position.y, attack)
                     marker(slot, marker, attack)
                     if (starter == null || phase == editor.phase) drag(marker) { x, y ->
                         if (pitch.contains(x, y)) {
@@ -294,8 +294,11 @@ internal fun pitchCell(x: Float, y: Float) =
 
 internal fun zoneBounds(zone: TacticalZone) = Box(322 + 20 * zone.x, 151 + 20 * zone.y, 20 * zone.width, 20 * zone.height)
 
-internal fun markerBox(x: Int, y: Int, attack: Boolean) =
-    if (attack) Box(324 + x * 20, 150 + y * 20, 16, 19) else Box(322 + x * 20, 151 + y * 20, 20, 20)
+internal fun markerBox(pitch: Box, column: Int, row: Int, attack: Boolean): Box {
+    val x = pitch.x + column.coerceIn(0, 14) * 20
+    val y = pitch.y + row.coerceIn(0, 8) * 20
+    return if (attack) Box(x + 3, y, 16, 19) else Box(x + 1, y + 1, 20, 20)
+}
 
 internal fun RetroCanvas.marker(slot: Int, box: Box, attack: Boolean, reverse: Boolean = false) {
     if (attack) {
